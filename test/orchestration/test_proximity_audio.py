@@ -1,5 +1,7 @@
 from typing import Any, cast
 
+from pytest_mock import MockerFixture
+
 from sonartk.orchestration.proximity_audio import (
     ProximityAudioController,
     ProximityAudioEmitter,
@@ -12,6 +14,7 @@ class _FakePlayer:
         self.stop_calls = 0
         self.remove_calls = 0
         self.is_playing = False
+        self.is_paused = False
         self.queue_is_empty = False
         self._seek = 0.0
 
@@ -23,6 +26,9 @@ class _FakePlayer:
 
     def playing(self) -> bool:
         return self.is_playing
+
+    def paused(self) -> bool:
+        return self.is_paused
 
     @property
     def seek(self) -> float:
@@ -442,6 +448,54 @@ def test_a_sound_that_stopped_is_dropped_from_the_glide(mocker) -> None:  # type
     controller._glider._tick(0.02)
 
     assert controller._glider._glides == {}
+
+
+def test_paused_sound_resumes_gliding_without_advancing_during_pause(
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch("pyglet.clock.schedule_interval")
+    mocker.patch("pyglet.clock.unschedule")
+    listener = [(0, 0, 0)]
+    controller, player, _ = _glide_controller(listener)
+    controller.update_at((0, 0))
+    listener[0] = (0, 1, 0)
+    controller.update_at((0, 1))
+
+    player.is_playing = False
+    player.is_paused = True
+    controller._glider._tick(1.0)
+    assert controller._glider.active
+    player.is_playing = True
+    player.is_paused = False
+    controller._glider._tick(0.1)
+    assert player.position == (5, 0, 0)
+    assert not controller._glider.active
+
+
+def test_glide_follows_player_replaced_during_device_recovery(
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch("pyglet.clock.schedule_interval")
+    mocker.patch("pyglet.clock.unschedule")
+    listener = [(0, 0, 0)]
+    controller, original, _ = _glide_controller(listener)
+    controller.update_at((0, 0))
+    listener[0] = (0, 1, 0)
+    controller.update_at((0, 1))
+    replacement = _GlidePlayer()
+    replacement.is_playing = True
+    mocker.patch(
+        "sonartk.orchestration.position_glide.sound_manager."
+        "resolve_recovered_player",
+        side_effect=lambda player: (
+            replacement if player is original else player
+        ),
+    )
+
+    controller._glider._tick(0.1)
+
+    assert replacement.position == (5, 0, 0)
+    assert not controller._glider.active
 
 
 def test_a_newly_started_sound_does_not_glide(mocker) -> None:  # type: ignore[no-untyped-def]

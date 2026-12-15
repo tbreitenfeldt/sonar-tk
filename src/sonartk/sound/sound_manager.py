@@ -3,6 +3,7 @@ import logging
 import time
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from weakref import WeakKeyDictionary
 from typing import (
     Any,
     Callable,
@@ -58,6 +59,8 @@ class PlayerRecoveryIntent:
     loop: bool
     channel: PlaybackChannel
     player: Optional[Player] = None
+    was_paused: bool = False
+    source_relative: bool = False
 
 
 def _clamp_volume(value: float) -> float:
@@ -115,6 +118,9 @@ class SoundManager:
         self._player_channels_by_id: dict[int, PlaybackChannel] = {}
         self._stereo_position_warnings: set[str] = set()
         self._last_recovered_player_map: dict[int, Player] = {}
+        self._recovered_player_links: WeakKeyDictionary[Player, Player] = (
+            WeakKeyDictionary()
+        )
         self._debug_callback: Optional[Callable[[str], None]] = None
         self._batch_depth: int = 0
         self.defer_updates: bool = False
@@ -209,6 +215,12 @@ class SoundManager:
         """Return and consume the recovered replacement for a previous player."""
         return self._last_recovered_player_map.pop(id(previous_player), None)
 
+    def resolve_recovered_player(self, player: Player) -> Player:
+        """Find the latest replacement without consuming recovery mappings."""
+        while player in self._recovered_player_links:
+            player = self._recovered_player_links[player]
+        return player
+
     def _iter_active_players(self) -> tuple[Player, ...]:
         active_players = getattr(self.player_pool, "_active_players", None)
         if isinstance(active_players, list):
@@ -268,7 +280,12 @@ class SoundManager:
             try:
                 # A dying device can report a loop as stopped; a loop that
                 # was never removed is still meant to be playing.
-                if not (player.playing() or (player.loop and player.queue)):
+                was_paused = player.paused() is True
+                if not (
+                    was_paused
+                    or player.playing()
+                    or (player.loop and player.queue)
+                ):
                     continue
 
                 sound_path = self._resolve_cached_sound_path_for_player(player)
@@ -289,6 +306,8 @@ class SoundManager:
                         loop=bool(player.loop),
                         channel=channel,
                         player=player,
+                        was_paused=was_paused,
+                        source_relative=player.source_relative is True,
                     )
                 )
             except Exception as exc:
@@ -312,7 +331,7 @@ class SoundManager:
                     recovered_player = snapshot.player
                 else:
                     recovered_player = self.player_pool.get_player()
-                self.play_sound(
+                recovered_player = self.play_sound(
                     snapshot.sound_path,
                     player=recovered_player,
                     position=snapshot.position,
@@ -321,7 +340,16 @@ class SoundManager:
                     rolloff=snapshot.rolloff,
                     loop=snapshot.loop,
                     retrigger_if_same=True,
+                    _start_paused=snapshot.was_paused,
+                    source_relative=snapshot.source_relative,
                 )
+                if (
+                    snapshot.player is not None
+                    and recovered_player is not snapshot.player
+                ):
+                    self._recovered_player_links[snapshot.player] = (
+                        recovered_player
+                    )
                 self._last_recovered_player_map[snapshot.old_player_id] = (
                     recovered_player
                 )
@@ -1031,10 +1059,14 @@ class SoundManager:
         completion_poll_interval_seconds: float = 0.01,
         retrigger_if_same: bool = True,
         pitch: float = 1.0,
+        _start_paused: bool = False,
+        source_relative: Optional[bool] = None,
     ) -> Player:
         """Play a sound effect.
 
         Supports optional player reuse, positional audio, effects, and filters.
+        Set ``source_relative`` for positions in listener space. When position
+        is omitted, a relative source starts at the listener-space origin.
 
         If wait_until_finished is enabled, this call blocks until playback ends.
         Avoid this on the UI thread to prevent freezing input.
@@ -1064,7 +1096,14 @@ class SoundManager:
             if active_player is None:
                 active_player = self.player_pool.get_player()
             if position is None:
-                active_position = self.listener.position
+                relative = (
+                    source_relative
+                    if source_relative is not None
+                    else active_player.source_relative is True
+                )
+                active_position = (
+                    (0, 0, 0) if relative else self.listener.position
+                )
             else:
                 active_position = position
                 self._warn_if_stereo_positioned(active_sound)
@@ -1086,6 +1125,8 @@ class SoundManager:
             active_player.loop = loop
             active_player.rolloff = rolloff
             active_player.pitch = pitch
+            if source_relative is not None:
+                active_player.source_relative = source_relative
             active_player.position = active_position
             active_player.volume = self._effective_volume(volume, channel)
             should_trigger = (
@@ -1093,7 +1134,9 @@ class SoundManager:
                 or retrigger_if_same
                 or not active_player.playing()
             )
-            if should_trigger:
+            if _start_paused:
+                active_player.pause()
+            elif should_trigger:
                 self._trigger_play_with_device_retry(
                     active_player.play,
                     active_player.playing,
@@ -1101,6 +1144,7 @@ class SoundManager:
 
             if (
                 should_trigger
+                and not _start_paused
                 and isinstance(requested_sound, str)
                 and self._should_retry_after_recovery_attempt(
                     attempt=attempt,
@@ -1293,6 +1337,7 @@ class SoundManager:
         self._last_music_byte_offset = None
         self._player_channels_by_id.clear()
         self._last_recovered_player_map.clear()
+        self._recovered_player_links.clear()
         self.sound_pool.destroy()
         self.player_pool.destroy()
         self.listener.delete()
@@ -1371,6 +1416,7 @@ def play_sound(
     completion_poll_interval_seconds: float = 0.01,
     retrigger_if_same: bool = True,
     pitch: float = 1.0,
+    source_relative: Optional[bool] = None,
 ) -> Player:
     """Play a sound effect."""
     return cast(
@@ -1392,6 +1438,7 @@ def play_sound(
             completion_poll_interval_seconds=completion_poll_interval_seconds,
             retrigger_if_same=retrigger_if_same,
             pitch=pitch,
+            source_relative=source_relative,
         ),
     )
 
@@ -1546,6 +1593,13 @@ def take_recovered_player(previous_player: Player) -> Optional[Player]:
     return cast(
         Optional[Player],
         _call_default_manager("take_recovered_player", previous_player),
+    )
+
+
+def resolve_recovered_player(player: Player) -> Player:
+    """Find a player's latest recovery replacement without consuming it."""
+    return cast(
+        Player, _call_default_manager("resolve_recovered_player", player)
     )
 
 

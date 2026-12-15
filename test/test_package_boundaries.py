@@ -81,7 +81,15 @@ def test_top_level_exports_are_explicit() -> None:
 def test_orchestration_exports_are_explicit() -> None:
     assert sonartk.orchestration.__all__ == [
         "AmbientTileSoundConfig",
+        "SideCue",
+        "attach_side_cue",
+        "nearest_by_side",
         "InputGate",
+        "PauseCoordinator",
+        "LandingError",
+        "SafeLanding",
+        "object_footprints",
+        "exits_by_destination",
         "IntroGameAudioLifecycle",
         "MapSectionGate",
         "MapSectionTiles",
@@ -105,6 +113,7 @@ def test_orchestration_exports_are_explicit() -> None:
         "MapGridGameBuilder",
         "MapSoundNavigationController",
         "SceneAudioState",
+        "ScheduledSceneSounds",
         "ChannelVolume",
         "VolumeHotkeys",
         "bind_level_hotkeys",

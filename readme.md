@@ -84,9 +84,13 @@ The following exports are the intended stable import surface:
 - sonartk.map_builder.map_2d.map_object: MapObject, Character
 - sonartk.map_builder.map_2d.parser: MapParser, CSVParser, JSONParser
 - sonartk.orchestration: AmbientTileSoundConfig, IntroGameAudioLifecycle, TerrainAudioProfile, BuiltMapGridGame, MapGridGameBuilder, MapSoundNavigationController
+- sonartk.orchestration: PauseCoordinator, ScheduledSceneSounds, SideCue,
+  attach_side_cue, nearest_by_side, LandingError, SafeLanding,
+  object_footprints, exits_by_destination
 - sonartk.sound: sound_manager
 - sonartk.util: Callback, Coordinates, Direction, EmptyState, Key,
-  KeyHandler, State, StateMachine, speech_manager
+  KeyHandler, State, StateMachine, speech_manager, PausableClock, SaveStore,
+  AtomicFileStore, FileTooLargeError
 
 ## Audio Preloading APIs
 
@@ -99,6 +103,54 @@ runtime latency and fail early on missing/invalid files.
     for gameplay roles without positional tuple wiring.
 - `SoundPool.load_many(paths)`: lower-level preload API when managing your own
     `SoundPool` instance.
+
+## Pausing, saves, and map tooling
+
+See the [Reusable Gameplay Tools guide](docs/guides/reusable_gameplay_tools.md)
+for lifecycle details and examples.
+
+- `PausableClock` owns a pyglet clock and excludes paused time. Tick it from
+  the game loop; pass its `clock` to `FlyoverController` as `scheduler`, or to
+  `ScheduledSceneSounds` for scene completion polling. Cancel scene polling
+  when its state exits.
+- `PauseCoordinator` pauses a clock, active key handlers, and playing audio
+  players. `resume()` restores only what it paused; `abandon()` stops those
+  players without reactivating the discarded handlers. UI sounds and game
+  menu policy remain the application's responsibility.
+- `SaveStore(path, encode=..., decode=..., max_bytes=...)` uses caller-owned
+  codecs and atomic file replacement. Choose a writable path (for example,
+  beside a portable executable or in per-user application data). The codec
+  owns schema versions, migrations, validation, and any optional encryption;
+  treat saves as untrusted input. A key distributed with a game cannot stop
+  its owner from modifying a save.
+- `MapPlaySession.add_move_listener` supports callbacks before or after its
+  main movement callback. Before-callback listeners run newest first;
+  after-callback listeners run in registration order. Stop-audio listeners
+  run newest first and may be called more than once. Both kinds can be removed.
+- `SideCue`, `nearest_by_side`, and `attach_side_cue` provide optional
+  directional terrain audio. Games supply matching rules, sounds and volume.
+- `SafeLanding`, `object_footprints`, and `exits_by_destination` support map
+  inspection. A landing layout is a snapshot: rebuild it when the map changes,
+  and supply `can_step` for game-specific elevation or traversal restrictions.
+
+For example, saving a game-defined snapshot can be as simple as:
+
+```python
+from pathlib import Path
+from sonartk.util import SaveStore
+
+store = SaveStore(
+    Path("save.dat"),
+    encode=encode_snapshot,
+    decode=decode_and_validate_snapshot,
+    max_bytes=65536,
+)
+store.save(snapshot)
+snapshot = store.load()
+```
+
+The application supplies the snapshot and codec functions in this example.
+The store does not silently replace invalid saves or provide encryption.
 
 ## New Orchestration Audio APIs
 

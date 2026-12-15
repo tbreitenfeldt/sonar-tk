@@ -316,6 +316,48 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/map_documents/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Map Documents
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/reusable_gameplay_tools/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Reusable Gameplay Tools
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/ui_elements/" class="md-nav__link">
         
   
@@ -5457,7 +5499,7 @@ Window overrides this to return self.</p>
 
 
 <h4 id="sonartk.ui.Window.open_window" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">monitor_audio_device</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h4>
 
@@ -5465,6 +5507,9 @@ Window overrides this to return self.</p>
     <div class="doc doc-contents ">
 
         <p>Create, initialize, and start the pyglet event loop for this window.</p>
+<p>With <code>monitor_audio_device</code> (the default), audio follows the
+output device automatically when headphones are plugged in or
+removed, unless monitoring was already configured.</p>
 
 
     </div>
@@ -6316,7 +6361,7 @@ element with focus for accessibility announcements.</p>
 
 
 <h4 id="sonartk.ui.window.Window.open_window" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">monitor_audio_device</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h4>
 
@@ -6324,6 +6369,9 @@ element with focus for accessibility announcements.</p>
     <div class="doc doc-contents ">
 
         <p>Create, initialize, and start the pyglet event loop for this window.</p>
+<p>With <code>monitor_audio_device</code> (the default), audio follows the
+output device automatically when headphones are plugged in or
+removed, unless monitoring was already configured.</p>
 
 
     </div>

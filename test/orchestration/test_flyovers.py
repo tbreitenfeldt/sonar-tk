@@ -361,3 +361,53 @@ def test_stop_without_a_flyover_is_harmless(clock: MagicMock) -> None:
     controller.stop()
 
     assert not controller.running
+
+
+def test_uses_supplied_scheduler_for_every_operation(clock: MagicMock) -> None:
+    scheduler = MagicMock()
+    service = FakeService()
+    controller = FlyoverController(
+        _config(), sound_service=service, scheduler=scheduler
+    )
+    controller.start()
+    scheduler.schedule_once.assert_called_once()
+    controller.fly_now()
+    scheduler.schedule_interval.assert_called_once()
+    assert controller.players() == (service.played[0]["player"],)
+    controller.stop()
+    scheduler.unschedule.assert_any_call(controller._spawn)
+    scheduler.unschedule.assert_any_call(controller._tick)
+    clock.schedule_once.assert_not_called()
+    clock.schedule_interval.assert_not_called()
+
+
+def test_players_includes_active_calls_and_clears_on_stop(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    controller = _controller(service)
+    assert controller.players() == ()
+    controller.start()
+    controller.fly_now()
+    _fly(controller, 2.5)
+    assert controller.players() == tuple(
+        item["player"] for item in service.played
+    )
+    controller.stop()
+    assert controller.players() == ()
+
+
+def test_call_outlasting_flyover_remains_available_to_pause_and_stop(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    controller = _controller(service)
+    controller.start()
+    controller.fly_now()
+    _fly(controller)
+    call = service.played[1]["player"]
+
+    assert call.playing()
+    assert call in controller.players()
+    controller.stop()
+    call.stop.assert_called_once()

@@ -5,6 +5,7 @@
 - [Audio Scene And Volume Controls](../guides/audio_scene_and_volume_controls.md)
 - [Map Object Collection Sessions](../guides/map_object_collection_sessions.md)
 - [Map Documents and passages](../guides/map_documents.md)
+- [Reusable Gameplay Tools](../guides/reusable_gameplay_tools.md)
 
 ::: sonartk.orchestration
 
@@ -75,6 +76,18 @@
 ## flyovers
 
 ::: sonartk.orchestration.flyovers
+
+## directional_cue
+
+::: sonartk.orchestration.directional_cue
+
+## map_inspection
+
+::: sonartk.orchestration.map_inspection
+
+## pause_coordinator
+
+::: sonartk.orchestration.pause_coordinator
 
 ## terrain_profiles
 

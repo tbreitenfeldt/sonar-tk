@@ -1,8 +1,58 @@
 from typing import Any, cast
 
+import pytest
 from pytest import MonkeyPatch
 
 from sonartk.sound.openal_lite import openal
+
+
+def test_player_tracks_explicit_pause_intent(monkeypatch: MonkeyPatch) -> None:
+    player = cast(Any, openal.Player.__new__(openal.Player))
+    player.source = 123
+    player._paused = False
+    monkeypatch.setattr(openal.al, "alSourcePause", lambda source: None)
+    monkeypatch.setattr(openal.al, "alSourcePlay", lambda source: None)
+    monkeypatch.setattr(openal.al, "alSourceStop", lambda source: None)
+    monkeypatch.setattr(openal.al, "alSourceRewind", lambda source: None)
+
+    player.pause()
+    assert player.paused()
+    player.play()
+    assert not player.paused()
+    player.pause()
+    player.stop()
+    assert not player.paused()
+    player.pause()
+    player.rewind()
+    assert not player.paused()
+
+
+@pytest.mark.parametrize("cleanup", ["reset", "delete"])
+def test_cleanup_stops_paused_player_before_removing_sounds(
+    monkeypatch: MonkeyPatch, cleanup: str
+) -> None:
+    player = cast(Any, openal.Player.__new__(openal.Player))
+    player.source = 123
+    player._paused = True
+    player.queue = ["sound"]
+    player._effect = []
+    player._filter = []
+    player.playing = lambda: False
+    calls: list[str] = []
+    monkeypatch.setattr(
+        openal.al, "alSourceStop", lambda _: calls.append("stop")
+    )
+    monkeypatch.setattr(openal.al, "alDeleteSources", lambda *_: None)
+
+    def remove() -> None:
+        calls.append("remove")
+        player.queue.pop()
+
+    player.remove = remove
+    getattr(player, cleanup)()
+
+    assert calls == ["stop", "remove"]
+    assert not player.paused()
 
 
 def test_player_set_direction_and_velocity_target_source(
@@ -72,6 +122,7 @@ def test_player_reset_and_delete_remove_all_effects_and_filters() -> None:
     """Cleanup loops should remove every effect/filter entry."""
     player = cast(Any, openal.Player.__new__(openal.Player))
     player.queue = []
+    player._paused = False
     player._effect = ["e1", "e2", "e3"]
     player._filter = ["f1", "f2"]
     player.source = 456

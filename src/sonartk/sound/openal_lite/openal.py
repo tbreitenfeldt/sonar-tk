@@ -3529,6 +3529,7 @@ class Player(object):
         self._velocity = [0.0, 0.0, 0.0]
         self._direction = [0.0, 0.0, 0.0]
         self._loop = False
+        self._paused = False
         self.queue = []
         self._filter = []
         self._effect = []
@@ -3674,6 +3675,7 @@ class Player(object):
     # play sound source
     def play(self):
         al.alSourcePlay(self.source)
+        self._paused = False
 
     # get current playing state
     def playing(self):
@@ -3683,17 +3685,24 @@ class Player(object):
         else:
             return False
 
+    def paused(self):
+        """Return whether playback was explicitly paused."""
+        return self._paused
+
     # stop playing sound
     def stop(self):
         al.alSourceStop(self.source)
+        self._paused = False
 
     # rewind player
     def rewind(self):
         al.alSourceRewind(self.source)
+        self._paused = False
 
     # pause player
     def pause(self):
         al.alSourcePause(self.source)
+        self._paused = True
 
     # Go straight to a set point in the sound file, uses 0.0-1.0 float value
     def seek(self, offset):
@@ -3814,7 +3823,7 @@ class Player(object):
 
     # clear all sounds/effects/filters
     def reset(self):
-        if self.playing() == True:
+        if self.playing() or self.paused():
             self.stop()
         if len(self.queue) > 0:
             for a in range(0, len(self.queue), 1):
@@ -3826,7 +3835,7 @@ class Player(object):
 
     # delete sound source
     def delete(self):
-        if self.playing() == True:
+        if self.playing() or self.paused():
             self.stop()
         if len(self.queue) > 0:
             for a in range(0, len(self.queue), 1):

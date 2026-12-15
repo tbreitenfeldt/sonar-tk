@@ -3,7 +3,15 @@ from typing import TYPE_CHECKING, Any
 
 __all__ = [
     "AmbientTileSoundConfig",
+    "SideCue",
+    "attach_side_cue",
+    "nearest_by_side",
     "InputGate",
+    "PauseCoordinator",
+    "LandingError",
+    "SafeLanding",
+    "object_footprints",
+    "exits_by_destination",
     "IntroGameAudioLifecycle",
     "MapSectionGate",
     "MapSectionTiles",
@@ -27,6 +35,7 @@ __all__ = [
     "MapGridGameBuilder",
     "MapSoundNavigationController",
     "SceneAudioState",
+    "ScheduledSceneSounds",
     "ChannelVolume",
     "VolumeHotkeys",
     "bind_level_hotkeys",
@@ -53,6 +62,18 @@ __all__ = [
 ]
 
 if TYPE_CHECKING:
+    from sonartk.orchestration.map_inspection import (
+        LandingError,
+        SafeLanding,
+        exits_by_destination,
+        object_footprints,
+    )
+    from sonartk.orchestration.pause_coordinator import PauseCoordinator
+    from sonartk.orchestration.directional_cue import (
+        SideCue,
+        attach_side_cue,
+        nearest_by_side,
+    )
     from sonartk.orchestration.map_passages import (
         MapPassage,
         expand_passages,
@@ -116,7 +137,10 @@ if TYPE_CHECKING:
     )
     from sonartk.orchestration.message_action_state import MessageActionState
     from sonartk.orchestration.paged_text_state import PagedTextState
-    from sonartk.orchestration.scene_audio_state import SceneAudioState
+    from sonartk.orchestration.scene_audio_state import (
+        SceneAudioState,
+        ScheduledSceneSounds,
+    )
     from sonartk.orchestration.audio_controls import bind_volume_hotkeys
     from sonartk.orchestration.input_gate import InputGate
     from sonartk.orchestration.proximity_audio import (
@@ -132,6 +156,14 @@ if TYPE_CHECKING:
 
 
 _LAZY_MODULES = {
+    "LandingError": "map_inspection",
+    "SafeLanding": "map_inspection",
+    "object_footprints": "map_inspection",
+    "exits_by_destination": "map_inspection",
+    "PauseCoordinator": "pause_coordinator",
+    "SideCue": "directional_cue",
+    "attach_side_cue": "directional_cue",
+    "nearest_by_side": "directional_cue",
     "MapPassage": "map_passages",
     "parse_map_passages": "map_passages",
     "expand_passages": "map_passages",
@@ -159,6 +191,7 @@ _LAZY_MODULES = {
     "TerrainAudioProfile": "map_sound_navigation",
     "IntroGameAudioLifecycle": "audio_lifecycle",
     "SceneAudioState": "scene_audio_state",
+    "ScheduledSceneSounds": "scene_audio_state",
     "InputGate": "input_gate",
     "ProximityAudioController": "proximity_audio",
     "ProximityAudioEmitter": "proximity_audio",

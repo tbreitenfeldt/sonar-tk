@@ -316,6 +316,48 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/map_documents/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Map Documents
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/reusable_gameplay_tools/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Reusable Gameplay Tools
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/ui_elements/" class="md-nav__link">
         
   
@@ -534,6 +576,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.from_terrain_audio_profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      from_terrain_audio_profiles
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sonartk.MapSoundNavigationController.validate_sound_map_for_map" class="md-nav__link">
     <span class="md-ellipsis">
       validate_sound_map_for_map
@@ -582,6 +633,24 @@
   <a href="#sonartk.MapSoundNavigationController.update_ambient_sound" class="md-nav__link">
     <span class="md-ellipsis">
       update_ambient_sound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.stop_ambient_sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      stop_ambient_sound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.refresh_ambient_emitters" class="md-nav__link">
+    <span class="md-ellipsis">
+      refresh_ambient_emitters
     </span>
   </a>
   
@@ -1038,6 +1107,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.from_terrain_audio_profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      from_terrain_audio_profiles
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sonartk.MapSoundNavigationController.validate_sound_map_for_map" class="md-nav__link">
     <span class="md-ellipsis">
       validate_sound_map_for_map
@@ -1086,6 +1164,24 @@
   <a href="#sonartk.MapSoundNavigationController.update_ambient_sound" class="md-nav__link">
     <span class="md-ellipsis">
       update_ambient_sound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.stop_ambient_sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      stop_ambient_sound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sonartk.MapSoundNavigationController.refresh_ambient_emitters" class="md-nav__link">
+    <span class="md-ellipsis">
+      refresh_ambient_emitters
     </span>
   </a>
   
@@ -1727,6 +1823,41 @@ position mapping, or handler wiring strategy without changing core behavior.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="sonartk.MapSoundNavigationController.from_terrain_audio_profiles" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_terrain_audio_profiles</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">map2d</span><span class="p">,</span> <span class="n">terrain_audio_profiles</span><span class="p">,</span> <span class="n">player</span><span class="p">,</span> <span class="n">sound_service</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">position_resolver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">on_move_success</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">on_move_blocked</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ambient_player</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">blocked_tile_sound_name</span><span class="o">=</span><span class="s1">&#39;wall&#39;</span><span class="p">,</span> <span class="n">validate_sound_map</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ignore_unused_profiles</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">blend_ambient</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">blocked_side_sounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">glide_seconds</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Build a controller from terrain audio profiles.</p>
+<p>With <code>ignore_unused_profiles</code> the profiles may describe more
+terrain than <code>map2d</code> uses: profiles for tile names absent from the
+map are skipped, so one shared terrain table serves every map. The
+blocked-tile profile is always kept.</p>
+<p>With <code>glide_seconds</code> above zero an ambient sound that keeps
+playing glides to its new place after each step instead of jumping,
+which avoids a pop when the nearest ambient tile changes beside you.</p>
+<p>With <code>blend_ambient</code> every distinct ambient sound file plays from
+its own nearest tile at once, instead of only the single nearest
+ambient tile.</p>
+<p><code>blocked_side_sounds</code> maps a blocked tile name to collision sounds
+by the direction the player was moving, replacing that tile's usual
+blocked sound for those directions.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="sonartk.MapSoundNavigationController.validate_sound_map_for_map" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">validate_sound_map_for_map</span><span class="p">()</span></code>
 
@@ -1774,7 +1905,8 @@ False when grid navigation should continue.</p>
     <div class="doc doc-contents ">
 
         <p>Play a border collision sound.</p>
-<p>Returns True if a blocked collision mapping exists and was played.</p>
+<p>Returns True if a blocked collision mapping exists and was played.
+The player turns to face the border either way.</p>
 
 
     </div>
@@ -1785,7 +1917,7 @@ False when grid navigation should continue.</p>
 
 
 <h4 id="sonartk.MapSoundNavigationController.play_blocked_sound" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">play_blocked_sound</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">play_blocked_sound</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">tile_name</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h4>
 
@@ -1793,6 +1925,9 @@ False when grid navigation should continue.</p>
     <div class="doc doc-contents ">
 
         <p>Play a blocked collision sound from the next tile position.</p>
+<p>A blocked tile plays its own mapped sound when it has one, or the
+sound set for the direction of travel. Otherwise, and at the map
+border, the shared blocked collision sound plays.</p>
 
 
     </div>
@@ -1830,6 +1965,44 @@ False when grid navigation should continue.</p>
 
         <p>Update continuous ambient playback for nearby configured tiles.</p>
 <p>Returns True when an ambient sound is active after the update.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="sonartk.MapSoundNavigationController.stop_ambient_sound" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">stop_ambient_sound</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Stop and release every ambient player, including blended ones.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="sonartk.MapSoundNavigationController.refresh_ambient_emitters" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">refresh_ambient_emitters</span><span class="p">()</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Rebuild the cached ambient emitter list from the current map.</p>
+<p>Called automatically when the map reports changed tiles. Call it
+manually only if tiles are changed in a way the map cannot report.</p>
 
 
     </div>
@@ -1927,7 +2100,7 @@ False when grid navigation should continue.</p>
 
 
 <h4 id="sonartk.Window.open_window" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">open_window</span><span class="p">(</span><span class="n">caption</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">fullscreen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">speak_current_element_on_window_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">monitor_audio_device</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h4>
 
@@ -1935,6 +2108,9 @@ False when grid navigation should continue.</p>
     <div class="doc doc-contents ">
 
         <p>Create, initialize, and start the pyglet event loop for this window.</p>
+<p>With <code>monitor_audio_device</code> (the default), audio follows the
+output device automatically when headphones are plugged in or
+removed, unless monitoring was already configured.</p>
 
 
     </div>

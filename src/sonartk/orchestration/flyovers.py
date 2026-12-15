@@ -5,13 +5,26 @@ from __future__ import annotations
 import random
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import Any, ContextManager, Optional, Protocol, cast
+from typing import Any, Callable, ContextManager, Optional, Protocol, cast
 
 import pyglet.clock
 from sonartk.sound import sound_manager
 from sonartk.sound.openal_lite.openal import Player
 
 Position = tuple[float, float, float]
+
+
+class Scheduler(Protocol):
+    def schedule_once(
+        self, func: Callable[[float], None], delay: float
+    ) -> None: ...
+
+    def schedule_interval(
+        self, func: Callable[[float], None], interval: float
+    ) -> None: ...
+
+    def unschedule(self, func: Callable[[float], None]) -> None: ...
+
 
 # Headings along the map plane as (x, y); height is the z axis.
 COMPASS_HEADINGS: tuple[tuple[float, float], ...] = (
@@ -114,12 +127,14 @@ class FlyoverController:
         *,
         sound_service: Optional[_SoundServiceLike] = None,
         rng: Optional[random.Random] = None,
+        scheduler: Optional[Scheduler] = None,
     ) -> None:
         self.config = config
         self.sound_service = sound_service or cast(
             _SoundServiceLike, sound_manager
         )
         self.rng = rng or random.Random()
+        self.scheduler = scheduler if scheduler is not None else pyglet.clock
         self.running = False
         self.flying = False
         self._heading: tuple[float, float] = config.headings[0]
@@ -128,6 +143,7 @@ class FlyoverController:
         self._pending_calls: list[tuple[float, str]] = []
         self._moving_player: Optional[Player] = None
         self._call_players: list[Player] = []
+        self._trailing_calls: list[Player] = []
 
     def start(self) -> None:
         """Begin waiting for the first flyover."""
@@ -136,6 +152,21 @@ class FlyoverController:
         self.running = True
         self._schedule_next()
 
+    def players(self) -> tuple[Player, ...]:
+        """Return the active moving and call players."""
+        self._prune_trailing_calls()
+        moving = (
+            (self._moving_player,) if self._moving_player is not None else ()
+        )
+        return moving + tuple(self._call_players) + tuple(self._trailing_calls)
+
+    def _prune_trailing_calls(self) -> None:
+        self._trailing_calls = [
+            player
+            for player in self._trailing_calls
+            if player.playing() or player.paused() is True
+        ]
+
     def fly_now(self) -> None:
         """Send a flyover right away, replacing any waiting or current one.
 
@@ -143,24 +174,25 @@ class FlyoverController:
         """
         if not self.running:
             return
-        pyglet.clock.unschedule(self._spawn)
+        self.scheduler.unschedule(self._spawn)
         self._finish(stop_calls=True)
         self._spawn()
 
     def stop(self) -> None:
         """Cancel the next flyover and silence the current one."""
         self.running = False
-        pyglet.clock.unschedule(self._spawn)
+        self.scheduler.unschedule(self._spawn)
         self._finish(stop_calls=True)
 
     def _schedule_next(self) -> None:
         delay = self.rng.uniform(
             self.config.min_interval_seconds, self.config.max_interval_seconds
         )
-        pyglet.clock.schedule_once(self._spawn, delay)
+        self.scheduler.schedule_once(self._spawn, delay)
 
     def _spawn(self, dt: float = 0.0) -> None:
         config = self.config
+        self._prune_trailing_calls()
         self._heading = self.rng.choice(config.headings)
         self._duration = self.rng.uniform(
             config.min_duration_seconds, config.max_duration_seconds
@@ -184,7 +216,7 @@ class FlyoverController:
             channel=config.channel,
             rolloff=config.rolloff,
         )
-        pyglet.clock.schedule_interval(
+        self.scheduler.schedule_interval(
             self._tick, config.update_interval_seconds
         )
 
@@ -249,7 +281,7 @@ class FlyoverController:
                 self._schedule_next()
 
     def _finish(self, *, stop_calls: bool) -> None:
-        pyglet.clock.unschedule(self._tick)
+        self.scheduler.unschedule(self._tick)
         self.flying = False
         self._pending_calls = []
         if self._moving_player is not None:
@@ -257,6 +289,10 @@ class FlyoverController:
             self._moving_player.remove()
             self._moving_player = None
         if stop_calls:
-            for player in self._call_players:
+            for player in self._call_players + self._trailing_calls:
                 player.stop()
+            self._trailing_calls = []
+        else:
+            self._trailing_calls.extend(self._call_players)
+            self._prune_trailing_calls()
         self._call_players = []

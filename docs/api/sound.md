@@ -3,6 +3,7 @@
 ## See Also
 
 - [Audio Scene And Volume Controls](../guides/audio_scene_and_volume_controls.md)
+- [Reusable Gameplay Tools](../guides/reusable_gameplay_tools.md)
 
 ::: sonartk.sound
 
@@ -21,3 +22,7 @@
 ## channel_loop
 
 ::: sonartk.sound.channel_loop
+
+## paused_audio
+
+::: sonartk.sound.paused_audio

@@ -107,11 +107,19 @@ class PositionGlider:
         if not self._glides:
             pyglet.clock.unschedule(self._tick)
 
+    def replace_player(self, key: Hashable, player: Player) -> None:
+        """Continue an active glide on a replacement player."""
+        if key in self._glides:
+            self._glides[key].player = player
+
     def _tick(self, dt: float) -> None:
         listener = self.listener_position()
         for key in list(self._glides):
             glide = self._glides[key]
+            glide.player = sound_manager.resolve_recovered_player(glide.player)
             if not glide.player.playing():
+                if glide.player.paused() is True:
+                    continue
                 self.forget(key)
                 continue
             glide.progress = min(1.0, glide.progress + dt / self.glide_seconds)

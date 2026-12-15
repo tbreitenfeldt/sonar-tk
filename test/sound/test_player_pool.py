@@ -184,6 +184,19 @@ def test_unload_player_resets_and_returns_player_to_idle(
     assert player_pool.idle_player_pool_size == 15
 
 
+def test_reused_player_does_not_inherit_listener_relative_mode(
+    player_pool: PlayerPool,
+) -> None:
+    player = player_pool.get_player()
+    player.source_relative = True
+
+    player_pool.unload_player(player)
+    reused = player_pool.get_player()
+
+    assert reused is player
+    assert reused.source_relative is False
+
+
 def test_unload_player_raises_when_player_not_active(
     player_pool: PlayerPool, mocker: MockerFixture
 ) -> None:

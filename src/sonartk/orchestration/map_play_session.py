@@ -120,6 +120,11 @@ class MapPlaySession:
         self.map2d = map2d
         self.screen_key = screen_key
         self.on_move_success = on_move_success
+        self._before_move_listeners: list[
+            Callable[[Coordinates, MapTile], None]
+        ] = []
+        self._move_listeners: list[Callable[[Coordinates, MapTile], None]] = []
+        self._stop_audio_listeners: list[Callable[[], None]] = []
         self.describe_tile = describe_tile
         self.map_name = map_name
         self.screen = ContainerScreen(window)
@@ -214,12 +219,45 @@ class MapPlaySession:
 
     def stop_audio(self) -> None:
         """Silence and release the object and ambient tile players."""
+        for listener in tuple(self._stop_audio_listeners):
+            listener()
         self.objects.stop_all()
         self.navigation.stop_ambient_sound()
+
+    def add_move_listener(
+        self,
+        listener: Callable[[Coordinates, MapTile], None],
+        *,
+        before_callback: bool = False,
+    ) -> None:
+        """Register a movement listener before or after the main callback."""
+        if before_callback:
+            self._before_move_listeners.insert(0, listener)
+        else:
+            self._move_listeners.append(listener)
+
+    def remove_move_listener(
+        self, listener: Callable[[Coordinates, MapTile], None]
+    ) -> None:
+        if listener in self._before_move_listeners:
+            self._before_move_listeners.remove(listener)
+        else:
+            self._move_listeners.remove(listener)
+
+    def add_stop_audio_listener(self, listener: Callable[[], None]) -> None:
+        """Run a listener whenever this session's audio is stopped."""
+        self._stop_audio_listeners.insert(0, listener)
+
+    def remove_stop_audio_listener(self, listener: Callable[[], None]) -> None:
+        self._stop_audio_listeners.remove(listener)
 
     def _handle_move_success(
         self, coordinates: Coordinates, tile: MapTile
     ) -> None:
         self.objects.update_at(coordinates)
+        for listener in tuple(self._before_move_listeners):
+            listener(coordinates, tile)
         if self.on_move_success is not None:
             self.on_move_success(coordinates, tile)
+        for listener in tuple(self._move_listeners):
+            listener(coordinates, tile)

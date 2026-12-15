@@ -4,6 +4,7 @@ import pytest
 from pytest_mock import MockerFixture
 
 from sonartk.sound import sound_manager
+from sonartk.sound.paused_audio import PausedAudio
 from sonartk.sound.sound_manager import SoundManager
 
 # play_music Tests
@@ -1821,13 +1822,17 @@ def test_rebuild_audio_graph_restores_currently_playing_players(
     mocker.patch.object(
         manager, "_safe_current_output_name", return_value="Speakers"
     )
-    play_sound = mocker.patch.object(manager, "play_sound")
+    final_player = mocker.MagicMock()
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=final_player
+    )
 
     assert manager._rebuild_audio_graph()
     assert play_sound.call_count >= 1
     assert play_sound.call_args_list[0].args[0] == "music/river.wav"
     assert play_sound.call_args_list[0].kwargs["player"] is recovered_player
-    assert manager.take_recovered_player(old_player) is recovered_player
+    assert manager.take_recovered_player(old_player) is final_player
+    assert manager.resolve_recovered_player(old_player) is final_player
 
 
 def _rebuild_with_playing_player(
@@ -1873,7 +1878,9 @@ def test_rebuild_audio_graph_rebinds_held_players_in_place(
     manager, old_player, idle_player, new_pool, _ = (
         _rebuild_with_playing_player(mocker)
     )
-    play_sound = mocker.patch.object(manager, "play_sound")
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=old_player
+    )
 
     assert manager._rebuild_audio_graph()
 
@@ -1891,12 +1898,197 @@ def test_rebuild_restores_loop_reported_as_stopped(
     """A loop the old device reports as stopped is still restored."""
     manager, old_player, _, _, _ = _rebuild_with_playing_player(mocker)
     old_player.playing.return_value = False
-    play_sound = mocker.patch.object(manager, "play_sound")
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=old_player
+    )
 
     assert manager._rebuild_audio_graph()
 
     assert play_sound.call_args.kwargs["player"] is old_player
     assert play_sound.call_args.kwargs["loop"] is True
+
+
+def test_rebuild_restores_paused_loop_without_starting_playback(
+    mocker: MockerFixture,
+) -> None:
+    manager, old_player, _, _, _ = _rebuild_with_playing_player(mocker)
+    old_player.playing.return_value = False
+    old_player.paused.return_value = True
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=old_player
+    )
+
+    assert manager._rebuild_audio_graph()
+
+    assert play_sound.call_args.kwargs["player"] is old_player
+    assert play_sound.call_args.kwargs["_start_paused"] is True
+
+
+def test_rebuild_restores_paused_one_shot_without_starting_playback(
+    mocker: MockerFixture,
+) -> None:
+    manager, old_player, _, _, _ = _rebuild_with_playing_player(mocker)
+    old_player.playing.return_value = False
+    old_player.paused.return_value = True
+    old_player.loop = False
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=old_player
+    )
+
+    assert manager._rebuild_audio_graph()
+
+    assert play_sound.call_args.kwargs["_start_paused"] is True
+    assert play_sound.call_args.kwargs["loop"] is False
+
+
+def test_rebuild_preserves_listener_relative_position(
+    mocker: MockerFixture,
+) -> None:
+    manager, old_player, _, new_pool, _ = _rebuild_with_playing_player(mocker)
+    old_player.source_relative = True
+    old_player.position = (0, 0, -1)
+    old_player.rebind.side_effect = RuntimeError("no source")
+    replacement = new_pool.get_player.return_value
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=replacement
+    )
+
+    assert manager._rebuild_audio_graph()
+
+    assert play_sound.call_args.kwargs["player"] is replacement
+    assert play_sound.call_args.kwargs["source_relative"] is True
+    assert play_sound.call_args.kwargs["position"] == (0, 0, -1)
+
+
+def test_play_sound_configures_listener_relative_source(
+    mocker: MockerFixture,
+) -> None:
+    player = mocker.MagicMock()
+    player.queue = []
+    pool = mocker.MagicMock()
+    pool.load.return_value = object()
+    manager = SoundManager(
+        listener=mocker.MagicMock(position=(0, 0, 0)),
+        sound_pool=pool,
+        player_pool=mocker.MagicMock(),
+        music_player=mocker.MagicMock(),
+    )
+    manager.play_sound(
+        "a.wav", player=player, position=(0, 0, -1), source_relative=True
+    )
+    assert player.source_relative is True
+    assert player.position == (0, 0, -1)
+
+
+@pytest.mark.parametrize(
+    "previous_mode, requested_mode, expected",
+    [
+        (False, True, (0, 0, 0)),
+        (True, None, (0, 0, 0)),
+        (True, False, (40, 30, 0)),
+    ],
+)
+def test_sound_position_defaults_match_source_mode(
+    mocker: MockerFixture,
+    previous_mode: bool,
+    requested_mode: bool | None,
+    expected: tuple[int, int, int],
+) -> None:
+    player = mocker.MagicMock()
+    player.queue = []
+    player.source_relative = previous_mode
+    pool = mocker.MagicMock()
+    pool.load.return_value = object()
+    manager = SoundManager(
+        listener=mocker.MagicMock(position=(40, 30, 0)),
+        sound_pool=pool,
+        player_pool=mocker.MagicMock(),
+        music_player=mocker.MagicMock(),
+    )
+    manager.play_sound("a.wav", player=player, source_relative=requested_mode)
+    assert player.position == expected
+
+
+def test_module_play_sound_passes_listener_relative_option(
+    mocker: MockerFixture,
+) -> None:
+    call = mocker.patch.object(sound_manager, "_call_default_manager")
+
+    sound_manager.play_sound("a.wav", source_relative=True)
+
+    assert call.call_args.kwargs["source_relative"] is True
+
+
+def test_paused_audio_resumes_replacement_after_recovery(
+    mocker: MockerFixture,
+) -> None:
+    manager, old_player, _, new_pool, _ = _rebuild_with_playing_player(mocker)
+    paused = PausedAudio(resolve_player=manager.resolve_recovered_player)
+    paused.pause([old_player])
+    old_player.playing.return_value = False
+    old_player.paused.return_value = True
+    old_player.rebind.side_effect = RuntimeError("no source")
+    replacement = new_pool.get_player.return_value
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=replacement
+    )
+
+    assert manager._rebuild_audio_graph()
+    assert play_sound.call_args.kwargs["_start_paused"] is True
+    assert manager.take_recovered_player(old_player) is replacement
+    paused.resume()
+    replacement.play.assert_called_once()
+    old_player.play.assert_not_called()
+
+
+def test_paused_audio_abandon_follows_multiple_replacements(
+    mocker: MockerFixture,
+) -> None:
+    manager = SoundManager(
+        listener=mocker.MagicMock(),
+        sound_pool=mocker.MagicMock(),
+        player_pool=mocker.MagicMock(),
+        music_player=mocker.MagicMock(),
+    )
+    original, first, latest = (mocker.MagicMock() for _ in range(3))
+    original.playing.return_value = True
+    paused = PausedAudio(resolve_player=manager.resolve_recovered_player)
+    paused.pause([original])
+    manager._recovered_player_links[original] = first
+    manager._recovered_player_links[first] = latest
+
+    paused.stop()
+    latest.stop.assert_called_once()
+    original.stop.assert_not_called()
+    first.stop.assert_not_called()
+
+
+def test_recovery_can_prepare_a_player_without_starting_it(
+    mocker: MockerFixture,
+) -> None:
+    sound_pool = mocker.MagicMock()
+    sound_pool.load.return_value = object()
+    player = mocker.MagicMock()
+    player.queue = []
+    player.playing.return_value = False
+    manager = SoundManager(
+        listener=mocker.MagicMock(position=(0, 0, 0)),
+        sound_pool=sound_pool,
+        player_pool=mocker.MagicMock(),
+        music_player=mocker.MagicMock(),
+    )
+    retry = mocker.patch.object(
+        manager, "_should_retry_after_recovery_attempt"
+    )
+
+    assert (
+        manager.play_sound("a.wav", player=player, _start_paused=True)
+        is player
+    )
+    player.add.assert_called_once_with(sound_pool.load.return_value)
+    player.pause.assert_called_once()
+    player.play.assert_not_called()
+    retry.assert_not_called()
 
 
 def test_rebuild_skips_finished_one_shot(mocker: MockerFixture) -> None:

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Optional, Protocol, Sequence
+from typing import Any, Callable, Optional, Protocol, Sequence, cast
 
+from sonartk.orchestration.flyovers import Scheduler
 from sonartk.sound.openal_lite.openal import Player
 from sonartk.ui.window import Window
 from sonartk.util.key_handler import KeyHandler
@@ -15,6 +16,62 @@ class _SceneSoundService(Protocol):
         player: Optional[Player] = None,
         on_complete: Optional[Callable[[Player], None]] = None,
     ) -> Player: ...
+
+
+class _SoundPlayback(Protocol):
+    def play_sound(
+        self, sound: str, player: Optional[Player] = None
+    ) -> Player: ...
+
+
+class ScheduledSceneSounds:
+    """Poll sound completion on a caller-supplied, optionally paused clock."""
+
+    def __init__(
+        self,
+        scheduler: Scheduler,
+        *,
+        sound_service: Optional[_SoundPlayback] = None,
+        poll_interval: float = 0.01,
+    ) -> None:
+        from sonartk.sound import sound_manager
+
+        if poll_interval <= 0:
+            raise ValueError("The poll interval must be positive.")
+        self.scheduler = scheduler
+        self.sound_service = (
+            sound_service
+            if sound_service is not None
+            else cast(_SoundPlayback, sound_manager)
+        )
+        self.poll_interval = poll_interval
+        self._poll: Optional[Callable[[float], None]] = None
+        self.active_player: Optional[Player] = None
+
+    def play_sound(
+        self,
+        sound: str,
+        player: Optional[Player] = None,
+        on_complete: Optional[Callable[[Player], None]] = None,
+    ) -> Player:
+        self.cancel()
+        playing = self.sound_service.play_sound(sound, player=player)
+        self.active_player = playing
+        if on_complete is not None:
+
+            def poll(_: float) -> None:
+                if not playing.playing():
+                    self.cancel()
+                    on_complete(playing)
+
+            self._poll = poll
+            self.scheduler.schedule_interval(poll, self.poll_interval)
+        return playing
+
+    def cancel(self) -> None:
+        if self._poll is not None:
+            self.scheduler.unschedule(self._poll)
+            self._poll = None
 
 
 class SceneAudioState(State):
@@ -66,7 +123,7 @@ class SceneAudioState(State):
         self._has_continued = False
         self.key_handler.activate(reset_state=True)
         self.window.push_window_handlers(self.key_handler)
-        self.sound_service.play_sound(
+        self.scene_player = self.sound_service.play_sound(
             self.scene_sound,
             player=self.scene_player,
             on_complete=self._on_scene_complete,

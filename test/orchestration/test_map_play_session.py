@@ -11,7 +11,7 @@ from sonartk.orchestration.map_play_session import MapPlaySession
 from sonartk.orchestration.map_sound_navigation import TerrainAudioProfile
 from sonartk.orchestration.proximity_audio import ProximityAudioEmitter
 from sonartk.ui.window import Window
-from sonartk.util import Direction
+from sonartk.util import Coordinates, Direction
 
 PROFILES = {
     "sand": TerrainAudioProfile(movement_sound_file="sand.wav"),
@@ -113,6 +113,53 @@ def test_move_success_without_a_hook_is_fine(sound: dict) -> None:
     session = _session()
     session.grid.dispatch_event("on_navigation", session.grid, Direction.LEFT)
     assert session.map2d.character.coordinates == (0, 1)
+
+
+def test_movement_and_audio_listeners_can_be_removed(
+    sound: dict, mocker: MockerFixture
+) -> None:
+    callback = mocker.Mock()
+    move = mocker.Mock()
+    stop = mocker.Mock()
+    session = _session(on_move_success=callback)
+    session.add_move_listener(move)
+    session.add_stop_audio_listener(stop)
+    session.grid.dispatch_event("on_navigation", session.grid, Direction.LEFT)
+    callback.assert_called_once()
+    move.assert_called_once_with(*callback.call_args.args)
+    session.stop_audio()
+    stop.assert_called_once()
+    session.remove_move_listener(move)
+    session.remove_stop_audio_listener(stop)
+    session.grid.dispatch_event("on_navigation", session.grid, Direction.RIGHT)
+    session.stop_audio()
+    move.assert_called_once()
+    stop.assert_called_once()
+
+
+def test_before_and_after_movement_listeners_preserve_order(
+    sound: dict,
+) -> None:
+    seen = []
+    session = _session(
+        on_move_success=lambda coordinates, tile: seen.append("callback")
+    )
+
+    def first(coordinates: Coordinates, tile: MapTile) -> None:
+        seen.append("first")
+
+    def second(coordinates: Coordinates, tile: MapTile) -> None:
+        seen.append("second")
+
+    session.add_move_listener(first, before_callback=True)
+    session.add_move_listener(second, before_callback=True)
+    session.add_move_listener(lambda coordinates, tile: seen.append("after"))
+    session.grid.dispatch_event("on_navigation", session.grid, Direction.LEFT)
+    assert seen == ["second", "first", "callback", "after"]
+    session.remove_move_listener(second)
+    seen.clear()
+    session.grid.dispatch_event("on_navigation", session.grid, Direction.RIGHT)
+    assert seen == ["first", "callback", "after"]
 
 
 def test_interactables_are_wired_to_the_grid_keys(sound: dict) -> None:

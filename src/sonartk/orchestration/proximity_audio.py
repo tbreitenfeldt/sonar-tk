@@ -78,6 +78,10 @@ class ProximityAudioController:
     belongs after a step, instead of jumping there. A source passing close
     by otherwise swings around the listener's head in one step, which the
     mixer renders as a pop.
+
+    The player returned by the sound service is retained. A custom sound
+    service may supply ``resolve_player`` to follow replacements after
+    audio-device recovery.
     """
 
     def __init__(
@@ -89,6 +93,7 @@ class ProximityAudioController:
         sound_service: Optional[_SoundServiceLike] = None,
         glide_seconds: float = 0.0,
         listener_position: Callable[[], SoundPosition] = _listener_position,
+        resolve_player: Optional[Callable[[Player], Player]] = None,
     ) -> None:
         self.emitters = dict(emitters)
         self.players = dict(players)
@@ -96,6 +101,12 @@ class ProximityAudioController:
         self.sound_service = sound_service or cast(
             _SoundServiceLike, sound_manager
         )
+        if resolve_player is not None:
+            self._resolve_player = resolve_player
+        elif sound_service is None:
+            self._resolve_player = sound_manager.resolve_recovered_player
+        else:
+            self._resolve_player = lambda player: player
         self.glide_seconds = glide_seconds
         self._glider = PositionGlider(glide_seconds, listener_position)
 
@@ -108,6 +119,7 @@ class ProximityAudioController:
         sound_service: Optional[_SoundServiceLike] = None,
         glide_seconds: float = 0.0,
         listener_position: Callable[[], SoundPosition] = _listener_position,
+        resolve_player: Optional[Callable[[Player], Player]] = None,
     ) -> ProximityAudioController:
         """Build a controller that creates one player per emitter."""
         return cls(
@@ -117,6 +129,7 @@ class ProximityAudioController:
             sound_service=sound_service,
             glide_seconds=glide_seconds,
             listener_position=listener_position,
+            resolve_player=resolve_player,
         )
 
     @staticmethod
@@ -149,7 +162,7 @@ class ProximityAudioController:
     ) -> bool:
         """Update one emitter and return whether it remains audible."""
         emitter = self.emitters[emitter_key]
-        player = self.players[emitter_key]
+        player = self._current_player(emitter_key)
 
         if not is_active:
             self._release(emitter_key, player)
@@ -172,7 +185,7 @@ class ProximityAudioController:
         play_position = self._glider.begin(
             emitter_key, player, position, was_playing
         )
-        self.sound_service.play_sound(
+        playing = self.sound_service.play_sound(
             emitter.sound_path,
             player=player,
             position=play_position,
@@ -188,6 +201,10 @@ class ProximityAudioController:
             retrigger_if_same=False,
             **channel_options,
         )
+        if playing is not player:
+            self.players[emitter_key] = playing
+            self._glider.replace_player(emitter_key, playing)
+            player = playing
         if offset_needed:
             try:
                 setattr(player, "seek", emitter.start_offset)
@@ -222,8 +239,16 @@ class ProximityAudioController:
 
     def stop_all(self) -> None:
         """Stop every emitter's sound and release its player."""
-        for key, player in self.players.items():
-            self._release(key, player)
+        for key in self.players:
+            self._release(key, self._current_player(key))
+
+    def _current_player(self, key: str) -> Player:
+        player = self.players[key]
+        resolved = self._resolve_player(player)
+        if resolved is not player:
+            self.players[key] = resolved
+            self._glider.replace_player(key, resolved)
+        return resolved
 
     def _release(self, emitter_key: str, player: Player) -> None:
         self._forget(emitter_key)

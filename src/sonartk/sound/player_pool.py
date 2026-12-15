@@ -83,6 +83,7 @@ class PlayerPool:
         index: int = self._active_players.index(player)
         player.reset()
         player.source_relative = False
+        player.velocity = (0.0, 0.0, 0.0)
         del self._active_players[index]
         self._idle_players.append(player)
         self._idle_player_pool_size += 1

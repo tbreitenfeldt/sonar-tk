@@ -7,6 +7,10 @@
 
 ::: sonartk.sound
 
+## doppler
+
+::: sonartk.sound.doppler
+
 ## sound_manager
 
 ::: sonartk.sound.sound_manager

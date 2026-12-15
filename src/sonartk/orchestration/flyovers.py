@@ -119,6 +119,12 @@ class FlyoverController:
     making a few calls on the way. The path is recomputed from the
     listener's current position on every update, so the flyer crosses
     right above the player even while the player walks.
+
+    ``on_velocity`` receives the current flight players and their velocity
+    relative to the listener, in map units per second. It is called at
+    spawn, on position updates and with zero velocity when flight ends.
+    A custom sound service can supply ``resolve_player`` to follow player
+    replacements after audio-device recovery.
     """
 
     def __init__(
@@ -128,6 +134,10 @@ class FlyoverController:
         sound_service: Optional[_SoundServiceLike] = None,
         rng: Optional[random.Random] = None,
         scheduler: Optional[Scheduler] = None,
+        on_velocity: Optional[
+            Callable[[tuple[Player, ...], Position], None]
+        ] = None,
+        resolve_player: Optional[Callable[[Player], Player]] = None,
     ) -> None:
         self.config = config
         self.sound_service = sound_service or cast(
@@ -135,6 +145,13 @@ class FlyoverController:
         )
         self.rng = rng or random.Random()
         self.scheduler = scheduler if scheduler is not None else pyglet.clock
+        self.on_velocity = on_velocity
+        if resolve_player is not None:
+            self._resolve_player = resolve_player
+        elif sound_service is None:
+            self._resolve_player = sound_manager.resolve_recovered_player
+        else:
+            self._resolve_player = lambda player: player
         self.running = False
         self.flying = False
         self._heading: tuple[float, float] = config.headings[0]
@@ -154,6 +171,7 @@ class FlyoverController:
 
     def players(self) -> tuple[Player, ...]:
         """Return the active moving and call players."""
+        self._resolve_players()
         self._prune_trailing_calls()
         moving = (
             (self._moving_player,) if self._moving_player is not None else ()
@@ -166,6 +184,28 @@ class FlyoverController:
             for player in self._trailing_calls
             if player.playing() or player.paused() is True
         ]
+
+    def _resolve_players(self) -> None:
+        if self._moving_player is not None:
+            self._moving_player = self._resolve_player(self._moving_player)
+        self._call_players = [
+            self._resolve_player(p) for p in self._call_players
+        ]
+        self._trailing_calls = [
+            self._resolve_player(p) for p in self._trailing_calls
+        ]
+
+    def _notify_velocity(self, velocity: Position) -> None:
+        moving = (
+            (self._moving_player,) if self._moving_player is not None else ()
+        )
+        players = moving + tuple(self._call_players)
+        if self.on_velocity is not None and players:
+            self.on_velocity(players, velocity)
+
+    def _flight_velocity(self) -> Position:
+        speed = 2 * self.config.path_half_length / self._duration
+        return (self._heading[0] * speed, self._heading[1] * speed, 0.0)
 
     def fly_now(self) -> None:
         """Send a flyover right away, replacing any waiting or current one.
@@ -192,6 +232,7 @@ class FlyoverController:
 
     def _spawn(self, dt: float = 0.0) -> None:
         config = self.config
+        self._resolve_players()
         self._prune_trailing_calls()
         self._heading = self.rng.choice(config.headings)
         self._duration = self.rng.uniform(
@@ -216,6 +257,7 @@ class FlyoverController:
             channel=config.channel,
             rolloff=config.rolloff,
         )
+        self._notify_velocity(self._flight_velocity())
         self.scheduler.schedule_interval(
             self._tick, config.update_interval_seconds
         )
@@ -248,11 +290,13 @@ class FlyoverController:
         return batch() if batch is not None else nullcontext()
 
     def _reposition(self, position: Position) -> None:
+        self._resolve_players()
         self._call_players = [p for p in self._call_players if p.playing()]
         for player in self._call_players:
             player.position = position
         if self._moving_player is not None:
             self._moving_player.position = position
+        self._notify_velocity(self._flight_velocity())
 
     def _tick(self, dt: float) -> None:
         with self._batched():
@@ -282,6 +326,8 @@ class FlyoverController:
 
     def _finish(self, *, stop_calls: bool) -> None:
         self.scheduler.unschedule(self._tick)
+        self._resolve_players()
+        self._notify_velocity((0.0, 0.0, 0.0))
         self.flying = False
         self._pending_calls = []
         if self._moving_player is not None:

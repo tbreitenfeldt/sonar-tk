@@ -148,6 +148,60 @@ def test_update_plays_sound_when_active_and_in_range() -> None:
     assert call["retrigger_if_same"] is False
 
 
+def test_update_tracks_replacement_player_and_stops_it() -> None:
+    original, replacement = _FakePlayer(), _FakePlayer()
+
+    class ReplacementService(_FakeSoundService):
+        def play_sound(self, *args: Any, **kwargs: Any) -> _FakePlayer:
+            super().play_sound(*args, **kwargs)
+            return replacement
+
+    service = ReplacementService()
+    controller = _build_controller(sound_service=service, player=original)
+
+    controller.update("hum", listener_coordinates=(5, 5), is_active=True)
+    assert controller.players["hum"] is replacement
+    controller.stop_all()
+    assert replacement.stop_calls == 1
+    assert original.stop_calls == 0
+
+
+def test_update_uses_recovered_player_before_playback() -> None:
+    original, replacement = _FakePlayer(), _FakePlayer()
+    service = _FakeSoundService()
+    emitter = ProximityAudioEmitter("hum.wav", (5, 5), 4)
+    controller = ProximityAudioController(
+        emitters={"hum": emitter},
+        players={"hum": cast(Player, original)},
+        position_resolver=lambda c: (c[0], 0, c[1]),
+        sound_service=service,  # type: ignore[arg-type]
+        resolve_player=lambda player: (
+            cast(Player, replacement) if player is original else player
+        ),
+    )
+
+    controller.update("hum", listener_coordinates=(5, 5), is_active=True)
+    assert service.calls[0]["player"] is replacement
+    assert controller.players["hum"] is replacement
+
+
+def test_stop_all_resolves_recovered_player_without_an_update() -> None:
+    original, replacement = _FakePlayer(), _FakePlayer()
+    controller = ProximityAudioController(
+        emitters={},
+        players={"hum": cast(Player, original)},
+        position_resolver=lambda c: (c[0], 0, c[1]),
+        sound_service=_FakeSoundService(),  # type: ignore[arg-type]
+        resolve_player=lambda player: (
+            cast(Player, replacement) if player is original else player
+        ),
+    )
+
+    controller.stop_all()
+    assert replacement.stop_calls == 1
+    assert original.stop_calls == 0
+
+
 def test_update_forwards_channel_only_when_configured() -> None:
     class _ChannelService(_FakeSoundService):
         def play_sound(self, *args: Any, **kwargs: Any) -> _FakePlayer:  # type: ignore[override]

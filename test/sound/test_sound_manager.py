@@ -1773,6 +1773,7 @@ def test_rebuild_audio_graph_restores_currently_playing_players(
     old_player.playing.return_value = True
     old_player.queue = [object()]
     old_player.position = (1, 0, 2)
+    old_player.velocity = (3.0, -2.0, 0.5)
     old_player.volume = 0.42
     old_player.rolloff = 1.1
     old_player.loop = True
@@ -1801,6 +1802,7 @@ def test_rebuild_audio_graph_restores_currently_playing_players(
     new_sound_pool.cached_paths.return_value = []
     new_player_pool = mocker.MagicMock()
     recovered_player = mocker.MagicMock()
+    recovered_player.velocity = (0.0, 0.0, 0.0)
     new_player_pool.get_player.return_value = recovered_player
     new_music_player = mocker.MagicMock()
 
@@ -1823,14 +1825,22 @@ def test_rebuild_audio_graph_restores_currently_playing_players(
         manager, "_safe_current_output_name", return_value="Speakers"
     )
     final_player = mocker.MagicMock()
+    final_player.velocity = (0.0, 0.0, 0.0)
+
+    def restore_sound(*args: Any, **kwargs: Any) -> Any:
+        assert kwargs["player"].velocity == (3.0, -2.0, 0.5)
+        return final_player
+
     play_sound = mocker.patch.object(
-        manager, "play_sound", return_value=final_player
+        manager, "play_sound", side_effect=restore_sound
     )
 
     assert manager._rebuild_audio_graph()
     assert play_sound.call_count >= 1
     assert play_sound.call_args_list[0].args[0] == "music/river.wav"
     assert play_sound.call_args_list[0].kwargs["player"] is recovered_player
+    assert recovered_player.velocity == (3.0, -2.0, 0.5)
+    assert final_player.velocity == (3.0, -2.0, 0.5)
     assert manager.take_recovered_player(old_player) is final_player
     assert manager.resolve_recovered_player(old_player) is final_player
 
@@ -1922,6 +1932,26 @@ def test_rebuild_restores_paused_loop_without_starting_playback(
 
     assert play_sound.call_args.kwargs["player"] is old_player
     assert play_sound.call_args.kwargs["_start_paused"] is True
+
+
+def test_rebuild_restores_paused_player_velocity_on_replacement(
+    mocker: MockerFixture,
+) -> None:
+    manager, old_player, _, new_pool, _ = _rebuild_with_playing_player(mocker)
+    old_player.playing.return_value = False
+    old_player.paused.return_value = True
+    old_player.rebind.side_effect = RuntimeError("no source")
+    old_player.velocity = (0.0, 4.0, -1.0)
+    replacement = new_pool.get_player.return_value
+    play_sound = mocker.patch.object(
+        manager, "play_sound", return_value=replacement
+    )
+
+    assert manager._rebuild_audio_graph()
+
+    assert play_sound.call_args.kwargs["_start_paused"] is True
+    assert replacement.velocity == (0.0, 4.0, -1.0)
+    assert manager.resolve_recovered_player(old_player) is replacement
 
 
 def test_rebuild_restores_paused_one_shot_without_starting_playback(

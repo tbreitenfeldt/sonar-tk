@@ -9,6 +9,7 @@ import pytest
 from pytest_mock import MockerFixture
 
 from sonartk.orchestration.flyovers import FlyoverConfig, FlyoverController
+from sonartk.sound.openal_lite.openal import Player
 
 
 class FakeService:
@@ -411,3 +412,124 @@ def test_call_outlasting_flyover_remains_available_to_pause_and_stop(
     assert call in controller.players()
     controller.stop()
     call.stop.assert_called_once()
+
+
+def test_velocity_hook_tracks_flyer_calls_and_end_of_motion(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    updates = []
+    controller = FlyoverController(
+        _config(),
+        sound_service=service,
+        rng=random.Random(1),
+        on_velocity=lambda players, velocity: updates.append(
+            (players, velocity)
+        ),
+    )
+    controller._spawn()
+    wings = service.played[0]["player"]
+    assert updates[-1] == ((wings,), (5.0, 0.0, 0.0))
+
+    service.listener.position = (50, 60, 0)
+    controller.follow_listener()
+    controller._tick(2.5)
+    call = service.played[1]["player"]
+    assert updates[-1] == ((wings, call), (5.0, 0.0, 0.0))
+
+    controller._tick(1.5)
+    assert updates[-1] == ((wings, call), (0.0, 0.0, 0.0))
+    assert call in controller.players()
+
+
+def test_velocity_hook_stops_current_flyover_when_cancelled(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    updates = []
+    controller = FlyoverController(
+        _config(),
+        sound_service=service,
+        on_velocity=lambda players, velocity: updates.append(
+            (players, velocity)
+        ),
+    )
+    controller.start()
+    controller.fly_now()
+    wings = service.played[0]["player"]
+    controller.stop()
+    assert updates[-1] == ((wings,), (0.0, 0.0, 0.0))
+
+
+def test_flyover_uses_recovered_players_for_motion_and_stop(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    replacement = MagicMock()
+    replacement.playing.return_value = True
+    recovered: dict[Player, Player] = {}
+    updates = []
+    controller = FlyoverController(
+        _config(min_calls=0, max_calls=0),
+        sound_service=service,
+        resolve_player=lambda player: recovered.get(player, player),
+        on_velocity=lambda players, velocity: updates.append(
+            (players, velocity)
+        ),
+    )
+    controller.start()
+    controller.fly_now()
+    old = service.played[0]["player"]
+    recovered[old] = replacement
+    controller._tick(0.1)
+    assert updates[-1] == ((replacement,), (5.0, 0.0, 0.0))
+    assert controller.players() == (replacement,)
+    controller.stop()
+    replacement.stop.assert_called_once()
+    assert updates[-1] == ((replacement,), (0.0, 0.0, 0.0))
+
+
+def test_default_service_resolves_replaced_flyover_players(
+    clock: MagicMock, mocker: MockerFixture
+) -> None:
+    service = FakeService()
+    replacement = MagicMock()
+    replacement.playing.return_value = True
+    recovered: dict[Player, Player] = {}
+    service.resolve_recovered_player = (  # type: ignore[attr-defined]
+        lambda player: recovered.get(player, player)
+    )
+    mocker.patch("sonartk.orchestration.flyovers.sound_manager", service)
+    controller = FlyoverController(_config(), rng=random.Random(1))
+    controller.start()
+    controller.fly_now()
+    old = service.played[0]["player"]
+    recovered[old] = replacement
+
+    assert controller.players() == (replacement,)
+    controller.stop()
+    replacement.stop.assert_called_once()
+
+
+def test_recovered_trailing_call_remains_available_to_stop(
+    clock: MagicMock,
+) -> None:
+    service = FakeService()
+    recovered: dict[Player, Player] = {}
+    controller = FlyoverController(
+        _config(),
+        sound_service=service,
+        rng=random.Random(1),
+        resolve_player=lambda player: recovered.get(player, player),
+    )
+    controller.start()
+    controller.fly_now()
+    controller._tick(4.0)
+    call = service.played[1]["player"]
+    replacement = MagicMock()
+    replacement.playing.return_value = True
+    recovered[call] = replacement
+
+    assert controller.players() == (replacement,)
+    controller.stop()
+    replacement.stop.assert_called_once()

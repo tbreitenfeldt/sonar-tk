@@ -9258,6 +9258,11 @@ in a loop as the flyer travels in a random heading over the listener,
 making a few calls on the way. The path is recomputed from the
 listener's current position on every update, so the flyer crosses
 right above the player even while the player walks.</p>
+<p><code>on_velocity</code> receives the current flight players and their velocity
+relative to the listener, in map units per second. It is called at
+spawn, on position updates and with zero velocity when flight ends.
+A custom sound service can supply <code>resolve_player</code> to follow player
+replacements after audio-device recovery.</p>
 
 
 
@@ -11827,6 +11832,9 @@ smoothly from where it was heard relative to the listener to where it
 belongs after a step, instead of jumping there. A source passing close
 by otherwise swings around the listener's head in one step, which the
 mixer renders as a pop.</p>
+<p>The player returned by the sound service is retained. A custom sound
+service may supply <code>resolve_player</code> to follow replacements after
+audio-device recovery.</p>
 
 
 
@@ -11853,7 +11861,7 @@ mixer renders as a pop.</p>
 
 
 <h4 id="sonartk.orchestration.ProximityAudioController.from_emitters" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">from_emitters</span><span class="p">(</span><span class="n">emitters</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">position_resolver</span><span class="p">,</span> <span class="n">sound_service</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">glide_seconds</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">listener_position</span><span class="o">=</span><span class="n">_listener_position</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">from_emitters</span><span class="p">(</span><span class="n">emitters</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">position_resolver</span><span class="p">,</span> <span class="n">sound_service</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">glide_seconds</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">listener_position</span><span class="o">=</span><span class="n">_listener_position</span><span class="p">,</span> <span class="n">resolve_player</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
@@ -14501,6 +14509,9 @@ smoothly from where it was heard relative to the listener to where it
 belongs after a step, instead of jumping there. A source passing close
 by otherwise swings around the listener's head in one step, which the
 mixer renders as a pop.</p>
+<p>The player returned by the sound service is retained. A custom sound
+service may supply <code>resolve_player</code> to follow replacements after
+audio-device recovery.</p>
 
 
 
@@ -14527,7 +14538,7 @@ mixer renders as a pop.</p>
 
 
 <h4 id="sonartk.orchestration.proximity_audio.ProximityAudioController.from_emitters" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">from_emitters</span><span class="p">(</span><span class="n">emitters</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">position_resolver</span><span class="p">,</span> <span class="n">sound_service</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">glide_seconds</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">listener_position</span><span class="o">=</span><span class="n">_listener_position</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">from_emitters</span><span class="p">(</span><span class="n">emitters</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">position_resolver</span><span class="p">,</span> <span class="n">sound_service</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">glide_seconds</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">listener_position</span><span class="o">=</span><span class="n">_listener_position</span><span class="p">,</span> <span class="n">resolve_player</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
@@ -18097,6 +18108,11 @@ in a loop as the flyer travels in a random heading over the listener,
 making a few calls on the way. The path is recomputed from the
 listener's current position on every update, so the flyer crosses
 right above the player even while the player walks.</p>
+<p><code>on_velocity</code> receives the current flight players and their velocity
+relative to the listener, in map units per second. It is called at
+spawn, on position updates and with zero velocity when flight ends.
+A custom sound service can supply <code>resolve_player</code> to follow player
+replacements after audio-device recovery.</p>
 
 
 

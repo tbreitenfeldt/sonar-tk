@@ -61,6 +61,7 @@ class PlayerRecoveryIntent:
     player: Optional[Player] = None
     was_paused: bool = False
     source_relative: bool = False
+    velocity: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 def _clamp_volume(value: float) -> float:
@@ -308,6 +309,7 @@ class SoundManager:
                         player=player,
                         was_paused=was_paused,
                         source_relative=player.source_relative is True,
+                        velocity=tuple(player.velocity),
                     )
                 )
             except Exception as exc:
@@ -331,7 +333,8 @@ class SoundManager:
                     recovered_player = snapshot.player
                 else:
                     recovered_player = self.player_pool.get_player()
-                recovered_player = self.play_sound(
+                recovered_player.velocity = snapshot.velocity
+                playing = self.play_sound(
                     snapshot.sound_path,
                     player=recovered_player,
                     position=snapshot.position,
@@ -343,6 +346,9 @@ class SoundManager:
                     _start_paused=snapshot.was_paused,
                     source_relative=snapshot.source_relative,
                 )
+                if playing is not recovered_player:
+                    playing.velocity = snapshot.velocity
+                    recovered_player = playing
                 if (
                     snapshot.player is not None
                     and recovered_player is not snapshot.player

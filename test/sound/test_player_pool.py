@@ -197,6 +197,19 @@ def test_reused_player_does_not_inherit_listener_relative_mode(
     assert reused.source_relative is False
 
 
+def test_reused_player_does_not_inherit_velocity(
+    player_pool: PlayerPool,
+) -> None:
+    player = player_pool.get_player()
+    player.velocity = (5.0, 0.0, 0.0)
+
+    player_pool.unload_player(player)
+    reused = player_pool.get_player()
+
+    assert reused is player
+    assert reused.velocity == (0.0, 0.0, 0.0)
+
+
 def test_unload_player_raises_when_player_not_active(
     player_pool: PlayerPool, mocker: MockerFixture
 ) -> None:

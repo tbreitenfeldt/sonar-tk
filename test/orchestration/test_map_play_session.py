@@ -35,6 +35,10 @@ def sound(mocker: MockerFixture) -> dict[str, object]:
     prox_manager = mocker.patch(
         "sonartk.orchestration.proximity_audio.sound_manager"
     )
+    prox_manager.resolve_recovered_player.side_effect = lambda player: player
+    prox_manager.play_sound.side_effect = lambda sound, **kwargs: kwargs[
+        "player"
+    ]
     return {
         "players": players,
         "manager": manager,

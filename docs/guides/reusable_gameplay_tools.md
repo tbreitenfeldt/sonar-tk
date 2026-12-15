@@ -37,6 +37,15 @@ def on_frame(dt):
 Use `birds.players()` to include its currently active players when pausing
 audio; call `follow_listener()` after moving the listener.
 
+For applications that need motion information, `FlyoverController` accepts an
+optional `on_velocity(players, velocity)` callback. The velocity is relative
+to the listener, in map units per second, and does not include translations
+caused by `follow_listener()`. It is reported for the wings and active calls
+at spawn and during position updates, then set to zero when the flight ends
+or is stopped. Applications decide whether and how to use it for audio.
+With a custom sound service, pass its `resolve_recovered_player` method as
+`resolve_player` if it can replace players during device recovery.
+
 For scene audio, `ScheduledSceneSounds` polls completion on the supplied
 scheduler. Its `play_sound` is compatible with `SceneAudioState`:
 
@@ -58,6 +67,72 @@ Cancelling polling does not stop the player; scene or application policy owns
 that decision. Starting a new sound cancels the previous completion poll.
 The playback service's returned player is available as `active_player` and
 may differ from the player supplied after audio-device recovery.
+
+## Doppler effect
+
+`DopplerController` applies motion to selected positional players; it does not
+change global audio settings or affect other sounds. The application supplies
+velocities and decides which sounds should receive the effect. It works with
+any source exposing a writable three-component `velocity`, not only SonarTk
+players.
+
+```python
+from sonartk.sound import DopplerController, DopplerSettings, sound_manager
+
+doppler = DopplerController(
+    DopplerSettings(enabled=True, strength=1.0, max_speed=100.0),
+    resolve_player=sound_manager.resolve_recovered_player,
+)
+
+# Update a stationary world object while the listener moves:
+boat = doppler.apply(boat, listener_velocity=listener_velocity)
+
+# Update a moving source, with both velocities in the same coordinate system:
+bird = doppler.apply(
+    bird,
+    source_velocity=bird_velocity,
+    listener_velocity=listener_velocity,
+)
+
+# Sources with the same motion can be updated together. Keep the returned
+# players: audio-device recovery may have replaced the originals.
+birds = doppler.apply_many(birds, source_velocity=relative_bird_velocity)
+
+# Clear motion on stop, pause, map exit, or before reusing a source.
+birds = doppler.clear_many(birds)
+boat = doppler.apply(boat)
+```
+
+For a map, update every positional object player as the listener moves,
+including players created later. Apply separately to objects with different
+source velocities. The controller does not track objects, infer velocity from
+positions, schedule updates, or automatically clear players. For grid-based
+movement, the game can derive velocity from displacement divided by the
+movement interval and clear it when movement stops. A flyover's `on_velocity`
+callback already reports velocity **relative** to the listener: pass it as
+`source_velocity` with the default zero `listener_velocity`, rather than
+subtracting the listener twice. Resolve and retain replacement players when
+your own code stores them; pass a custom sound service's recovery resolver
+if it can replace players. SonarTk restores active players' source velocity
+when recovering from an audio-device change.
+
+All velocities must be finite three-component vectors in units per second,
+using the same axes as the audio source's position. Convert world-space motion
+to listener-space axes for listener-relative sources. The backend listener's
+velocity must remain zero: this controller applies `(source - listener)` to
+each selected source, approximating the Doppler effect without changing
+listener-relative cues or other unselected audio. This approximation is not
+the exact independent source-and-listener Doppler equation.
+
+`strength` scales relative velocity; `max_speed` caps its magnitude while
+preserving direction. Choose a cap below the backend's speed of sound, in the
+same units; the controller does not configure the backend's speed of sound or
+global Doppler factor. For runtime changes, replace `doppler.settings` with a
+new `DopplerSettings` and reapply motion to all affected sources. Disabling
+the controller sets velocity to zero on the next application; it does not
+automatically visit previously updated players. Alternatively, clear them
+explicitly with `clear_many`. Invalid settings, vectors, or overflowing
+relative speeds raise `ValueError` for non-finite numbers or invalid lengths.
 
 ## Pausing gameplay
 
@@ -164,6 +239,11 @@ Before-listeners run newest first, then the original `on_move_success`, then
 after-listeners in registration order. Stop listeners run newest first each
 time `stop_audio()` is called, so they should tolerate repeated calls.
 Removing an unregistered listener raises `ValueError`.
+
+`ProximityAudioController` retains replacement players returned by its sound
+service and resolves device-recovery replacements before updating or
+stopping them. When using a custom sound service that replaces players, pass
+its resolver as `resolve_player`.
 
 ## Directional terrain cues
 

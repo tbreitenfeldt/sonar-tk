@@ -168,6 +168,7 @@ def test_beacon_uses_one_player_and_tracks_nearest_tile() -> None:
     player = Mock()
     player.playing.return_value = True
     service = Mock()
+    service.play_sound.return_value = player
     controller = ProximityAudioController(
         emitters={"passage": emitter},
         players={"passage": player},

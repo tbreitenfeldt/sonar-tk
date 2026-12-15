@@ -394,6 +394,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#doppler-effect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Doppler effect
+    </span>
+  </a>
+
+</li>
+
+        <li class="md-nav__item">
   <a href="#pausing-gameplay" class="md-nav__link">
     <span class="md-ellipsis">
       Pausing gameplay
@@ -679,6 +688,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#doppler-effect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Doppler effect
+    </span>
+  </a>
+
+</li>
+
+        <li class="md-nav__item">
   <a href="#pausing-gameplay" class="md-nav__link">
     <span class="md-ellipsis">
       Pausing gameplay
@@ -773,6 +791,14 @@ def on_frame(dt):
 <p><code>FlyoverController</code> defaults to pyglet's clock when no scheduler is supplied.
 Use <code>birds.players()</code> to include its currently active players when pausing
 audio; call <code>follow_listener()</code> after moving the listener.</p>
+<p>For applications that need motion information, <code>FlyoverController</code> accepts an
+optional <code>on_velocity(players, velocity)</code> callback. The velocity is relative
+to the listener, in map units per second, and does not include translations
+caused by <code>follow_listener()</code>. It is reported for the wings and active calls
+at spawn and during position updates, then set to zero when the flight ends
+or is stopped. Applications decide whether and how to use it for audio.
+With a custom sound service, pass its <code>resolve_recovered_player</code> method as
+<code>resolve_player</code> if it can replace players during device recovery.</p>
 <p>For scene audio, <code>ScheduledSceneSounds</code> polls completion on the supplied
 scheduler. Its <code>play_sound</code> is compatible with <code>SceneAudioState</code>:</p>
 <pre><code class="language-python">from sonartk.orchestration import SceneAudioState, ScheduledSceneSounds
@@ -791,6 +817,65 @@ Cancelling polling does not stop the player; scene or application policy owns
 that decision. Starting a new sound cancels the previous completion poll.
 The playback service's returned player is available as <code>active_player</code> and
 may differ from the player supplied after audio-device recovery.</p>
+<h2 id="doppler-effect">Doppler effect</h2>
+<p><code>DopplerController</code> applies motion to selected positional players; it does not
+change global audio settings or affect other sounds. The application supplies
+velocities and decides which sounds should receive the effect. It works with
+any source exposing a writable three-component <code>velocity</code>, not only SonarTk
+players.</p>
+<pre><code class="language-python">from sonartk.sound import DopplerController, DopplerSettings, sound_manager
+
+doppler = DopplerController(
+    DopplerSettings(enabled=True, strength=1.0, max_speed=100.0),
+    resolve_player=sound_manager.resolve_recovered_player,
+)
+
+# Update a stationary world object while the listener moves:
+boat = doppler.apply(boat, listener_velocity=listener_velocity)
+
+# Update a moving source, with both velocities in the same coordinate system:
+bird = doppler.apply(
+    bird,
+    source_velocity=bird_velocity,
+    listener_velocity=listener_velocity,
+)
+
+# Sources with the same motion can be updated together. Keep the returned
+# players: audio-device recovery may have replaced the originals.
+birds = doppler.apply_many(birds, source_velocity=relative_bird_velocity)
+
+# Clear motion on stop, pause, map exit, or before reusing a source.
+birds = doppler.clear_many(birds)
+boat = doppler.apply(boat)
+</code></pre>
+<p>For a map, update every positional object player as the listener moves,
+including players created later. Apply separately to objects with different
+source velocities. The controller does not track objects, infer velocity from
+positions, schedule updates, or automatically clear players. For grid-based
+movement, the game can derive velocity from displacement divided by the
+movement interval and clear it when movement stops. A flyover's <code>on_velocity</code>
+callback already reports velocity <strong>relative</strong> to the listener: pass it as
+<code>source_velocity</code> with the default zero <code>listener_velocity</code>, rather than
+subtracting the listener twice. Resolve and retain replacement players when
+your own code stores them; pass a custom sound service's recovery resolver
+if it can replace players. SonarTk restores active players' source velocity
+when recovering from an audio-device change.</p>
+<p>All velocities must be finite three-component vectors in units per second,
+using the same axes as the audio source's position. Convert world-space motion
+to listener-space axes for listener-relative sources. The backend listener's
+velocity must remain zero: this controller applies <code>(source - listener)</code> to
+each selected source, approximating the Doppler effect without changing
+listener-relative cues or other unselected audio. This approximation is not
+the exact independent source-and-listener Doppler equation.</p>
+<p><code>strength</code> scales relative velocity; <code>max_speed</code> caps its magnitude while
+preserving direction. Choose a cap below the backend's speed of sound, in the
+same units; the controller does not configure the backend's speed of sound or
+global Doppler factor. For runtime changes, replace <code>doppler.settings</code> with a
+new <code>DopplerSettings</code> and reapply motion to all affected sources. Disabling
+the controller sets velocity to zero on the next application; it does not
+automatically visit previously updated players. Alternatively, clear them
+explicitly with <code>clear_many</code>. Invalid settings, vectors, or overflowing
+relative speeds raise <code>ValueError</code> for non-finite numbers or invalid lengths.</p>
 <h2 id="pausing-gameplay">Pausing gameplay</h2>
 <p><code>PauseCoordinator</code> pauses the clock, active gameplay key handlers, and
 currently playing audio. Pause-menu handlers and UI sounds should not be in
@@ -881,6 +966,10 @@ session.remove_stop_audio_listener(stop_extra_audio)
 after-listeners in registration order. Stop listeners run newest first each
 time <code>stop_audio()</code> is called, so they should tolerate repeated calls.
 Removing an unregistered listener raises <code>ValueError</code>.</p>
+<p><code>ProximityAudioController</code> retains replacement players returned by its sound
+service and resolves device-recovery replacements before updating or
+stopping them. When using a custom sound service that replaces players, pass
+its resolver as <code>resolve_player</code>.</p>
 <h2 id="directional-terrain-cues">Directional terrain cues</h2>
 <p><code>SideCue</code> plays up to four positional loops for the nearest matching tile
 north, south, east, and west. <code>attach_side_cue</code> initializes it immediately,

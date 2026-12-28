@@ -178,6 +178,33 @@ object type defined once in a data file (see `load_object_types`):
   Unknown types, footprints off the map, overlaps and footprints on exits
   are rejected.
 
+## Interactions and removal
+
+`MapPlaySession.interaction.register_action(name, coordinates, callback,
+footprint=...)` attaches an action to an interactable. It uses the same reach
+and facing rules as descriptions. A callback returns whether it handled the
+key. Set `shared_descriptions=True` on `MapScreenController` to reuse a single
+text state for object descriptions instead of one state per object.
+
+`MapObjectLifecycle(loaded, session)` adds and removes authored objects in the
+active session. `add(spec)` places a `MapObjectSpec`: it stamps blocking tiles,
+registers the collision sounds, proximity emitter and description, and rejects
+names already in use, overlaps, exits, the player's tile and off-map tiles.
+`remove(name)` removes the object, its interaction and emitter, and restores
+the tiles under its blocking footprint, refusing a footprint whose tiles have
+changed. To change an object, remove it and add the new spec.
+
+Both operations undo their earlier steps if a later one fails, then raise the
+error. The exception is an audio player that was already stopped: a restored
+emitter gets a new player and resumes on the next position update.
+This only modifies the active session; games must persist world changes and
+filter their map definitions when loading them again.
+`ProximityAudioController.add()` and `remove()` are also available when
+managing emitters independently.
+
+Use `session.add_owned_state(key, state)` for additional map-specific states;
+they are removed when the session is released.
+
 ## Drawing maps in code
 
 `MapCanvas` uses the same coordinates and writes the rows for you.

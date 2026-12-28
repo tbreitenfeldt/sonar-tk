@@ -40,6 +40,9 @@ class _FakeWindow:
     def transition_to(self, state_key: str) -> None:
         self.transitions.append(state_key)
 
+    def remove(self, state_key: str) -> None:
+        del self.states[state_key]
+
     def push_window_handlers(self, *args: object, **kwargs: object) -> None:
         pass
 
@@ -120,6 +123,61 @@ def test_interact_describes_an_adjacent_object() -> None:
     assert controller.interact() is True
 
     assert window.transitions == ["map:beach:describe:boat"]
+
+
+def test_shared_description_state_reuses_current_object_pages() -> None:
+    controller, window, grid = _controller(
+        (10, 9), (BOAT, SIGN), shared_descriptions=True
+    )
+    assert set(window.states) == {"map:beach:describe"}
+    controller.interact()
+    state = window.states["map:beach:describe"]
+    assert state.pages == BOAT.pages  # type: ignore[attr-defined]
+    grid.current_coordinates = (12, 10)
+    controller.interact()
+    assert state.pages == SIGN.pages  # type: ignore[attr-defined]
+    assert window.transitions == ["map:beach:describe"] * 2
+    controller.remove("boat")
+    assert "map:beach:describe" in window.states
+    controller.release()
+    assert not window.states
+
+
+def test_registered_action_overrides_description_and_can_be_removed() -> None:
+    controller, window, _ = _controller((10, 9))
+    calls: list[str] = []
+
+    def pickup() -> bool:
+        calls.append("pickup")
+        return True
+
+    controller.register_action("boat", (10, 10), pickup)
+    assert controller.interact()
+    assert calls == ["pickup"]
+    assert not window.transitions
+    controller.remove("boat")
+    assert controller.nearest() is None
+    assert not window.states
+
+
+def test_action_without_description_is_indexed_and_facing_applies() -> None:
+    controller, _, grid = _controller((10, 9), (), facing=lambda: Direction.UP)
+    controller.register_action("item", (10, 10), lambda: True)
+    assert controller.nearest() == "item"
+    grid.current_coordinates = (10, 11)
+    assert controller.nearest() is None
+    with pytest.raises(ValueError):
+        controller.register_action("item", (10, 10), lambda: True)
+    controller.remove("item")
+    with pytest.raises(KeyError):
+        controller.remove("item")
+
+
+def test_action_rejects_mismatched_existing_footprint() -> None:
+    controller, _, _ = _controller((10, 9))
+    with pytest.raises(ValueError, match="Coordinates differ"):
+        controller.register_action("boat", (11, 10), lambda: True)
+    assert controller.nearest() == "boat"
 
 
 def test_diagonal_neighbors_are_within_reach() -> None:

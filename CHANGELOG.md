@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+* **Menu wrap event**: `Menu` dispatches `on_wrap` (after `on_change`) when next/previous passes an end of a borderless menu, and sets `last_move_wrapped` so `on_change` handlers can tell.
+* **Dynamic map objects**: `MapObjectLifecycle.add(spec)` and `.remove(name)` change a loaded map at runtime and roll back fully if any step fails.
+* **Map interactions**: indexed lookup by tile, registered actions (`register_action`), shared descriptions, and `add`, `remove`, `contains`, `snapshot` and `action` on `MapInteractionController`.
+* **Proximity audio**: emitters can be added and removed while a map is playing.
+* **Map definitions**: `MapObjectSpec.type_key`, plus `LoadedMap.object_underlays`, `added_specs` and `object_spec(name)`.
+
+### Fixed
+
+* **Window-focus announcements**: when a window regains focus, the focused element's `setup()` announces the window title, element name, role and value or selection.
+
 ## [0.3] - 2026-11-11
 
 ### Fixed

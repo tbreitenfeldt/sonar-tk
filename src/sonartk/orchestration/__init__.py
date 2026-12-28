@@ -23,6 +23,7 @@ __all__ = [
     "bind_volume_hotkeys",
     "BuiltMapGridGame",
     "MapObjectCollectionSession",
+    "MapObjectLifecycle",
     "MapExit",
     "MapExitRegistry",
     "MapPassage",
@@ -135,6 +136,7 @@ if TYPE_CHECKING:
     from sonartk.orchestration.map_object_collection import (
         MapObjectCollectionSession,
     )
+    from sonartk.orchestration.map_object_lifecycle import MapObjectLifecycle
     from sonartk.orchestration.message_action_state import MessageActionState
     from sonartk.orchestration.paged_text_state import PagedTextState
     from sonartk.orchestration.scene_audio_state import (
@@ -179,6 +181,7 @@ _LAZY_MODULES = {
     "terrain_tile_factory": "terrain_profiles",
     "bind_volume_hotkeys": "audio_controls",
     "MapObjectCollectionSession": "map_object_collection",
+    "MapObjectLifecycle": "map_object_lifecycle",
     "BuiltMapGridGame": "game_builder",
     "MapGridGameBuilder": "game_builder",
     "MapExit": "map_exits",

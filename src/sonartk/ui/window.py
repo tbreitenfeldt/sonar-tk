@@ -1,4 +1,4 @@
-from typing import Any, Optional, TextIO, cast
+from typing import Any, Optional, TextIO
 import sys
 
 import pyglet.window
@@ -6,7 +6,6 @@ from pyglet.event import EventDispatcher
 from pyglet.window import key
 
 from sonartk.sound import sound_manager
-from sonartk.ui.focusable_container import FocusableContainer
 from sonartk.ui.ui_component import UIComponent
 from sonartk.util.state import State
 from sonartk.util.state_machine import EmptyState, StateMachine
@@ -115,34 +114,47 @@ class Window(UIComponent, EventDispatcher):
     def on_window_activate(self) -> bool:
         """Handle window activation - announce the currently focused element."""
         if self.is_open:
-            current_state: State = self.state_machine.current_state
+            path = self._focus_path()
+            for index, state in enumerate(path):
+                refocus = getattr(state, "refocus", None)
+                if callable(refocus):
+                    change_state = self.transition_to
+                    if index:
+                        machine = getattr(
+                            path[index - 1], "state_machine", None
+                        )
+                        if isinstance(machine, StateMachine):
+                            change_state = machine.transition_to
 
-            # Drill down to find the deepest active element
-            if hasattr(current_state, "active_element"):
-                element: Optional[FocusableContainer] = cast(
-                    FocusableContainer, current_state
-                )
+                    def announce(_dt: float) -> None:
+                        current_path = self._focus_path()
+                        if len(path) == len(current_path) and all(
+                            old is current
+                            for old, current in zip(path, current_path)
+                        ):
+                            refocus(change_state)
 
-                while element is not None and hasattr(
-                    element, "active_element"
-                ):
-                    element = getattr(element, "active_element", None)  # type: ignore[assignment]
-
-                if element is not None and hasattr(element, "name"):
-                    element_name = getattr(element, "name")
-                    # Delay label speech so window-title announcement is less likely
-                    # to interrupt the currently focused element's label.
-                    pyglet.clock.schedule_once(
-                        lambda dt: speech_manager.output(
-                            element_name, interrupt=False, log_message=False
-                        ),
-                        0.25,
-                    )
-
+                    # Let the screen reader announce the native window title first.
+                    pyglet.clock.schedule_once(announce, 0.25)
+                    break
             return True
 
         self.is_open = True
         return False
+
+    def focus_state(self) -> State:
+        """Return the active root state used for window-focus announcements."""
+        return self.state_machine.current_state
+
+    def _focus_path(self) -> list[State]:
+        path: list[State] = []
+        current: object = self.focus_state()
+        while isinstance(current, State) and all(
+            current is not item for item in path
+        ):
+            path.append(current)
+            current = getattr(current, "active_element", None)
+        return path
 
     def setup(self) -> None:
         """Schedule initial state activation after the window opens."""

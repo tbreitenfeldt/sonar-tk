@@ -23,6 +23,7 @@ from sonartk.ui.element.grid import Grid
 from sonartk.ui.screen.container_screen import ContainerScreen
 from sonartk.ui.window import Window
 from sonartk.util import Coordinates, Direction, speech_manager
+from sonartk.util.state import State
 
 
 def describe_tile_name(tile: MapTile) -> str:
@@ -64,6 +65,7 @@ class MapPlaySession:
         on_page_change: Called when an object description advances.
         interact_keys: Keys that examine objects.
         interact_reach_tiles: How far away objects can be examined.
+        shared_descriptions: Reuse one text state for object descriptions.
         grid_key: Key of the grid inside the screen.
         arrow_key_repeat_interval: Seconds between repeats of a held arrow.
         proximity_glide_seconds: Seconds an object's looping sound, and a
@@ -100,6 +102,7 @@ class MapPlaySession:
         on_page_change: Optional[Callable[[PagedTextState, int], None]] = None,
         interact_keys: tuple[int, ...] = DEFAULT_INTERACT_KEYS,
         interact_reach_tiles: int = 1,
+        shared_descriptions: bool = False,
         grid_key: str = DEFAULT_GRID_KEY,
         arrow_key_repeat_interval: float = DEFAULT_ARROW_KEY_REPEAT_SECONDS,
         blend_ambient: bool = False,
@@ -125,6 +128,7 @@ class MapPlaySession:
         ] = []
         self._move_listeners: list[Callable[[Coordinates, MapTile], None]] = []
         self._stop_audio_listeners: list[Callable[[], None]] = []
+        self._owned_states: set[str] = set()
         self.describe_tile = describe_tile
         self.map_name = map_name
         self.screen = ContainerScreen(window)
@@ -170,6 +174,7 @@ class MapPlaySession:
             reach_tiles=interact_reach_tiles,
             on_page_change=on_page_change,
             facing=lambda: map2d.character.directional_orientation,
+            shared_descriptions=shared_descriptions,
         )
         for binding in locate_keys:
             self.grid.key_handler.add_key_press(self.speak_location, binding)
@@ -215,7 +220,15 @@ class MapPlaySession:
         """Stop sounds and remove this session's screen and states."""
         self.stop_audio()
         self.interaction.release()
+        for key in self._owned_states:
+            self.window.remove(key)
+        self._owned_states.clear()
         self.window.remove(self.screen_key)
+
+    def add_owned_state(self, key: str, state: State) -> None:
+        """Register a state that is removed when this session is released."""
+        self.window.add(key, state)
+        self._owned_states.add(key)
 
     def stop_audio(self) -> None:
         """Silence and release the object and ambient tile players."""

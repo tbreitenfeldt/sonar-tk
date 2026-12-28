@@ -137,10 +137,13 @@ class TextBox(Element):
         interrupt_speech: bool = True,
     ) -> bool:
         """Announce current content and read-only state when focused."""
-        super().setup(change_state, interrupt_speech)
+        if not self.is_refocusing or self.label:
+            super().setup(change_state, interrupt_speech)
         output_value: str = self.get_value()
         if output_value == "":
             output_value = "Blank"
+        elif self.hidden:
+            output_value = "star" * len(self.input)
         if self.read_only:
             output_value = "Read Only " + output_value
 

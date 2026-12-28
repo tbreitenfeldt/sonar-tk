@@ -507,6 +507,61 @@ def test_next_item_wraps_around_when_no_border(screen: Screen) -> None:
     assert menu.position == 0
 
 
+def test_wrapping_moves_dispatch_on_wrap_in_both_directions(
+    screen: Screen,
+) -> None:
+    """on_wrap fires, after on_change, only when a move passes an end."""
+    items: List[Dict[str, str]] = [{"a": "A"}, {"b": "B"}, {"c": "C"}]
+    menu = Menu(screen, "Menu", items=items, has_border=False)  # type: ignore[arg-type]
+    events: List[tuple[str, bool]] = []
+    menu.push_handlers(
+        on_change=lambda m: events.append(("change", m.last_move_wrapped)),
+        on_wrap=lambda m: events.append(("wrap", m.last_move_wrapped)),
+    )
+
+    menu.next_item()
+    assert events == [("change", False)]
+
+    events.clear()
+    menu.position = 2
+    menu.next_item()
+    assert events == [("change", True), ("wrap", True)]
+    assert menu.position == 0
+
+    events.clear()
+    menu.previous_item()
+    assert events == [("change", True), ("wrap", True)]
+    assert menu.position == 2
+
+    events.clear()
+    menu.previous_item()
+    assert events == [("change", False)]
+
+
+def test_single_item_menu_wraps_onto_itself(screen: Screen) -> None:
+    """A one-item menu wraps on every move."""
+    menu = Menu(screen, "Menu", items=[{"a": "A"}])  # type: ignore[arg-type]
+    wraps: List[Menu] = []
+    menu.push_handlers(on_wrap=wraps.append)
+
+    menu.next_item()
+
+    assert wraps == [menu]
+
+
+def test_bordered_menu_never_dispatches_on_wrap(screen: Screen) -> None:
+    """Bordered menus stop at the ends, so nothing wraps."""
+    items: List[Dict[str, str]] = [{"a": "A"}, {"b": "B"}]
+    menu = Menu(screen, "Menu", items=items, has_border=True)  # type: ignore[arg-type]
+    wraps: List[Menu] = []
+    menu.push_handlers(on_wrap=wraps.append)
+    menu.position = 1
+
+    menu.next_item()
+
+    assert wraps == []
+
+
 def test_next_item_stops_at_border_when_has_border(screen: Screen) -> None:
     """Test that next_item stops at border when has_border is True."""
     items: List[Dict[str, str]] = [{"a": "A"}, {"b": "B"}]

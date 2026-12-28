@@ -101,6 +101,7 @@ def test_orchestration_exports_are_explicit() -> None:
         "bind_volume_hotkeys",
         "BuiltMapGridGame",
         "MapObjectCollectionSession",
+        "MapObjectLifecycle",
         "MapExit",
         "MapExitRegistry",
         "MapPassage",

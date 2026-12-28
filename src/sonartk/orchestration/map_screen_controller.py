@@ -57,6 +57,7 @@ class MapScreenController:
         on_page_change: Called when an object description advances.
         interact_keys: Keys that examine objects.
         interact_reach_tiles: How far away objects can be examined.
+        shared_descriptions: Reuse one text state for object descriptions.
         arrow_key_repeat_interval: Seconds between repeats of a held arrow.
         blend_ambient: Play every distinct ambient sound at once.
         proximity_glide_seconds: Seconds object loops and tile ambients take
@@ -93,6 +94,7 @@ class MapScreenController:
         on_page_change: Optional[Callable[[PagedTextState, int], None]] = None,
         interact_keys: tuple[int, ...] = DEFAULT_INTERACT_KEYS,
         interact_reach_tiles: int = 1,
+        shared_descriptions: bool = False,
         arrow_key_repeat_interval: float = DEFAULT_ARROW_KEY_REPEAT_SECONDS,
         blend_ambient: bool = False,
         proximity_glide_seconds: float = 0.0,
@@ -115,6 +117,7 @@ class MapScreenController:
         self.on_page_change = on_page_change
         self.interact_keys = interact_keys
         self.interact_reach_tiles = interact_reach_tiles
+        self.shared_descriptions = shared_descriptions
         self.arrow_key_repeat_interval = arrow_key_repeat_interval
         self.blend_ambient = blend_ambient
         self.proximity_glide_seconds = proximity_glide_seconds
@@ -251,6 +254,7 @@ class MapScreenController:
             on_page_change=self.on_page_change,
             interact_keys=self.interact_keys,
             interact_reach_tiles=self.interact_reach_tiles,
+            shared_descriptions=self.shared_descriptions,
             arrow_key_repeat_interval=self.arrow_key_repeat_interval,
             blend_ambient=self.blend_ambient,
             proximity_glide_seconds=self.proximity_glide_seconds,

@@ -1,5 +1,6 @@
 from typing import Any, cast
 
+import pytest
 from pytest_mock import MockerFixture
 
 from sonartk.orchestration.proximity_audio import (
@@ -90,6 +91,45 @@ def _build_controller(
         position_resolver=lambda c: (c[0], 0, c[1]),
         sound_service=sound_service,  # type: ignore[arg-type]
     )
+
+
+def test_add_and_remove_emitter_releases_player() -> None:
+    sound_service = _FakeSoundService()
+    controller = _build_controller(
+        sound_service=sound_service, player=_FakePlayer()
+    )
+    new_player = _FakePlayer()
+    emitter = ProximityAudioEmitter("item.wav", (1, 2), 3)
+
+    controller.add("item", emitter, player=cast(Player, new_player))
+    controller.update_at((1, 2))
+    assert sound_service.calls[-1]["sound"] == "item.wav"
+    with pytest.raises(ValueError, match="already registered"):
+        controller.add("item", emitter, player=cast(Player, _FakePlayer()))
+    assert controller.remove("item") is emitter
+    assert new_player.stop_calls == 1
+    assert new_player.remove_calls == 1
+    assert "item" not in controller.players
+    assert "item" not in controller.emitters
+    with pytest.raises(KeyError):
+        controller.remove("item")
+
+
+def test_add_does_not_register_if_player_creation_fails(
+    mocker: MockerFixture,
+) -> None:
+    controller = _build_controller(
+        sound_service=_FakeSoundService(), player=_FakePlayer()
+    )
+    mocker.patch(
+        "sonartk.orchestration.proximity_audio.Player",
+        side_effect=RuntimeError("unavailable"),
+    )
+    emitter = ProximityAudioEmitter("item.wav", (1, 2), 3)
+    with pytest.raises(RuntimeError, match="unavailable"):
+        controller.add("item", emitter)
+    assert "item" not in controller.emitters
+    assert "item" not in controller.players
 
 
 def test_update_stops_and_removes_when_inactive() -> None:

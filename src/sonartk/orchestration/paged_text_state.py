@@ -98,6 +98,11 @@ class PagedTextState(State, EventDispatcher):
         *args: Any,
         **kwargs: Any,
     ) -> bool:
+        if kwargs.get("refocus", False):
+            speech_manager.output(
+                self.current_page, interrupt=False, log_message=False
+            )
+            return True
         self._change_state = change_state
         self._page_index = 0
         self._is_complete = False
@@ -105,6 +110,10 @@ class PagedTextState(State, EventDispatcher):
         self.window.push_window_handlers(self.key_handler)
         speech_manager.output(self.current_page)
         return True
+
+    def refocus(self, change_state: Callable[[str, Any], None]) -> bool:
+        """Repeat the current page without restarting the text state."""
+        return self.setup(change_state, refocus=True)
 
     # override
     def update(self, delta_time: float) -> bool:

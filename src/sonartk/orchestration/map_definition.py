@@ -43,7 +43,8 @@ class MapObjectSpec:
 
     ``footprint`` holds every tile the object covers, in map coordinates.
     A ``blocking`` object has that footprint stamped onto the map as
-    impassable tiles when the map is loaded.
+    impassable tiles when the map is loaded. ``type_key`` identifies its
+    shared authored type, independently of this placement's name.
     """
 
     name: str
@@ -56,6 +57,7 @@ class MapObjectSpec:
     side_sounds: Mapping[Direction, str] = field(default_factory=dict)
     movable: bool = False
     category: Optional[str] = None
+    type_key: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,19 @@ class LoadedMap:
     map2d: Map2d
     exits: MapExitRegistry
     objects: dict[str, MapObject]
+    object_underlays: dict[str, dict[Coordinates, MapTile]] = field(
+        default_factory=dict
+    )
+    added_specs: dict[str, MapObjectSpec] = field(default_factory=dict)
+
+    def object_spec(self, name: str) -> Optional[MapObjectSpec]:
+        """Return the live spec for an object, including added ones."""
+        if name in self.added_specs:
+            return self.added_specs[name]
+        return next(
+            (item for item in self.definition.objects if item.name == name),
+            None,
+        )
 
 
 def load_map(
@@ -165,6 +180,7 @@ def load_map(
     map2d = build_map2d_from_document(
         definition.document, tile_factory, spawn=start
     )
+    underlays: dict[str, dict[Coordinates, MapTile]] = {}
     for spec in definition.objects:
         if not spec.blocking:
             continue
@@ -173,6 +189,10 @@ def load_map(
                 f"The start {start} is inside the object {spec.name!r}."
             )
         tile = MapTile(object_tile_name(spec.name), is_passable=False)
+        underlays[spec.name] = {
+            coordinates: map2d.get_tile(coordinates)
+            for coordinates in spec.footprint
+        }
         for coordinates in spec.footprint:
             map2d.set_tile(coordinates, tile)
     objects = {
@@ -183,7 +203,7 @@ def load_map(
     exits = MapExitRegistry()
     for map_exit in definition.exits:
         exits.add(map_exit)
-    return LoadedMap(definition, map2d, exits, objects)
+    return LoadedMap(definition, map2d, exits, objects, underlays)
 
 
 def _resolve(resolver: Optional[Resolver], name: Optional[str]) -> Any:
@@ -238,6 +258,7 @@ def _object_spec(
         side_sounds={} if kind is None else dict(kind.side_sounds),
         movable=kind is not None and kind.movable,
         category=None if kind is None else kind.category,
+        type_key=item.type,
     )
 
 

@@ -237,6 +237,28 @@ class ProximityAudioController:
             is_active_by_key={key: True for key in self.emitters},
         )
 
+    def add(
+        self,
+        key: str,
+        emitter: ProximityAudioEmitter,
+        *,
+        player: Optional[Player] = None,
+    ) -> None:
+        """Register an emitter without starting its sound."""
+        if key in self.emitters or key in self.players:
+            raise ValueError(f"Emitter already registered: {key}")
+        player = player if player is not None else Player()
+        self.emitters[key] = emitter
+        self.players[key] = player
+
+    def remove(self, key: str) -> ProximityAudioEmitter:
+        """Stop and remove an emitter and return its configuration."""
+        emitter = self.emitters[key]
+        self._release(key, self._current_player(key))
+        del self.players[key]
+        del self.emitters[key]
+        return emitter
+
     def stop_all(self) -> None:
         """Stop every emitter's sound and release its player."""
         for key in self.players:

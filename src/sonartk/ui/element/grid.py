@@ -199,7 +199,8 @@ class Grid(Element[str], Generic[T]):
     ) -> bool:
         """Initialize the grid for focus and emit an initial change event."""
         super().setup(change_state, interrupt_speech)
-        self.dispatch_event("on_change", self)
+        if not self.is_refocusing:
+            self.dispatch_event("on_change", self)
         return True
 
     # override

@@ -5,7 +5,13 @@ from pytest_mock import MockerFixture
 from pyglet.window import key
 
 from sonartk.ui import Window
-from sonartk.ui.element import Button
+from sonartk.ui.element import (
+    Button,
+    Checkbox,
+    Menu,
+    MultilineTextBox,
+    TextBox,
+)
 from sonartk.ui.screen import ContainerScreen
 from sonartk.util import State, KeyHandler, Key, Callback
 from sonartk.util.state_machine import EmptyState
@@ -772,65 +778,170 @@ def test_on_window_activate_when_open_no_element(
     assert result is True
 
 
+def test_window_refocus_reuses_menu_setup_without_resetting_selection(
+    mocker: MockerFixture,
+) -> None:
+    window = Window(caption="Island Adventure")
+    window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    screen = ContainerScreen(window)
+    menu = Menu(
+        screen,
+        label="Main",
+        items=[{"start": "Start Game"}, {"options": "Options"}],
+    )
+    screen.add("menu", menu)
+    window.add("screen", screen)
+    window.transition_to("screen")
+    menu.next_item()
+    handlers = list(window.pyglet_window._event_stack)
+    window.is_open = True
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    output = mocker.patch("sonartk.util.speech_manager.output")
+    setup = mocker.spy(menu, "setup")
+    focus = mocker.Mock()
+    menu.push_handlers(on_focus=focus)
+
+    assert window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    assert delay == 0.25
+    callback(delay)
+
+    setup.assert_called_once()
+    assert menu.value == "options"
+    assert window.pyglet_window._event_stack == handlers
+    focus.assert_not_called()
+    assert output.call_args_list == [
+        mocker.call("Main menu", interrupt=False, log_message=False),
+        mocker.call("Options ", interrupt=False, log_message=False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hidden", "value", "expected"),
+    [(False, "hello", "hello"), (True, "secret", "star" * 6)],
+)
+def test_window_refocus_uses_text_box_setup_and_preserves_input(
+    mocker: MockerFixture, hidden: bool, value: str, expected: str
+) -> None:
+    window = Window(caption="Example")
+    window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    screen = ContainerScreen(window)
+    text = TextBox(screen, default_value=value, hidden=hidden)
+    screen.add("text", text)
+    window.add("screen", screen)
+    window.transition_to("screen")
+    text.position = 2
+    handlers = list(window.pyglet_window._event_stack)
+    window.is_open = True
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    output = mocker.patch("sonartk.util.speech_manager.output")
+
+    window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    callback(delay)
+
+    output.assert_called_once_with(
+        expected, interrupt=False, log_message=False
+    )
+    assert text.value == value
+    assert text.position == 2
+    assert window.pyglet_window._event_stack == handlers
+
+
+def test_window_refocus_announces_checkbox_state(
+    mocker: MockerFixture,
+) -> None:
+    window = Window(caption="Example")
+    window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    screen = ContainerScreen(window)
+    checkbox = Checkbox(screen, label="Sound", value=True)
+    screen.add("checkbox", checkbox)
+    window.add("screen", screen)
+    window.transition_to("screen")
+    window.is_open = True
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    output = mocker.patch("sonartk.util.speech_manager.output")
+
+    window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    callback(delay)
+
+    output.assert_called_once_with(
+        "Sound checkbox Checked", interrupt=False, log_message=False
+    )
+
+
+def test_window_refocus_preserves_multiline_cursor(
+    mocker: MockerFixture,
+) -> None:
+    window = Window(caption="Example")
+    window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    screen = ContainerScreen(window)
+    text = MultilineTextBox(screen, default_value="First line\nSecond line")
+    screen.add("text", text)
+    window.add("screen", screen)
+    window.transition_to("screen")
+    text.select_line(1)
+    text.position += 3
+    position = text.position
+    window.is_open = True
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    output = mocker.patch("sonartk.util.speech_manager.output")
+
+    window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    callback(delay)
+
+    assert text.position == position
+    assert text.line_index == 1
+    assert output.call_args_list == [
+        mocker.call(" multiline text box", interrupt=False, log_message=False),
+        mocker.call("Second line", interrupt=False, log_message=False),
+    ]
+
+
 def test_on_window_activate_with_focusable_element(
     mocker: MockerFixture, default_window: Window
 ) -> None:
-    """Test on_window_activate with focusable element"""
+    default_window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    screen = ContainerScreen(default_window)
+    button = Button(screen, label="Continue")
+    screen.add("button", button)
+    default_window.add("screen", screen)
+    default_window.transition_to("screen")
     default_window.is_open = True
-
-    # Create a mock state with active_element that has a name
-    mock_element = mocker.MagicMock()
-    mock_element.name = "Test Element"
-    # Ensure the element is treated as a leaf (no more active_element)
-    del mock_element.active_element
-
-    mock_state = mocker.MagicMock()
-    mock_state.active_element = mock_element
-
-    default_window.state_machine.current_state = mock_state
-
-    schedule_mock = mocker.patch("pyglet.clock.schedule_once")
-
-    result = default_window.on_window_activate()
-    assert result is True
-    assert schedule_mock.called
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    setup = mocker.spy(button, "setup")
+    assert default_window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    callback(delay)
+    setup.assert_called_once()
 
 
 def test_on_window_activate_with_nested_elements(
     mocker: MockerFixture, default_window: Window
 ) -> None:
-    """Test on_window_activate with nested focusable elements"""
+    default_window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
+    outer = ContainerScreen(default_window)
+    inner = ContainerScreen(outer)
+    menu = Menu(inner, label="Settings")
+    menu.add("sound", Checkbox(menu, label="Sound", value=True))
+    inner.add("menu", menu)
+    outer.add("inner", inner)
+    default_window.add("outer", outer)
+    default_window.transition_to("outer")
     default_window.is_open = True
-
-    # Create innermost element with name but no active_element attribute
-    inner_element = mocker.MagicMock()
-    inner_element.name = "Inner Element"
-    del inner_element.active_element  # Remove the attribute
-
-    # Create middle element that points to inner
-    middle_element = mocker.MagicMock()
-    middle_element.active_element = inner_element
-
-    # Create state that points to middle
-    mock_state = mocker.MagicMock()
-    mock_state.active_element = middle_element
-
-    default_window.state_machine.current_state = mock_state
-
-    schedule_mock = mocker.patch("pyglet.clock.schedule_once")
-    speech_output_mock = mocker.patch("sonartk.util.speech_manager.output")
-
-    result = default_window.on_window_activate()
-    assert result is True
-    assert schedule_mock.called
-
-    # Call the scheduled function
-    scheduled_func = schedule_mock.call_args[0][0]
-    scheduled_func(0.25)
-
-    speech_output_mock.assert_called_once_with(
-        "Inner Element", interrupt=False, log_message=False
-    )
+    schedule = mocker.patch("pyglet.clock.schedule_once")
+    output = mocker.patch("sonartk.util.speech_manager.output")
+    assert default_window.on_window_activate()
+    callback, delay = schedule.call_args.args
+    callback(delay)
+    assert output.call_args_list == [
+        mocker.call("Settings menu", interrupt=False, log_message=False),
+        mocker.call(
+            "Sound checkbox Checked", interrupt=False, log_message=False
+        ),
+    ]
 
 
 def test_open_window_with_no_focus_speak(

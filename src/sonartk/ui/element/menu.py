@@ -41,6 +41,8 @@ class Menu(Element[str]):
         self.reset_position_on_focus: bool = reset_position_on_focus
         self.position: int = position
         self.default_position: int = position
+        # Whether the latest next/previous move wrapped past an end
+        self.last_move_wrapped: bool = False
         self.typing_buffer: str = ""
         self.state_machine: StateMachine = StateMachine()
         self.state_machine.set_current_index(position)
@@ -102,6 +104,12 @@ class Menu(Element[str]):
         """Prepare menu focus state and activate the current item."""
         super().setup(change_state, interrupt_speech)
 
+        if self.is_refocusing:
+            current = self.active_element
+            if isinstance(current, Element):
+                current.refocus(self.state_machine.transition_to)
+            return True
+
         if self.reset_position_on_focus:
             self.position = self.default_position
             self.state_machine.set_current_index(self.position)
@@ -128,8 +136,13 @@ class Menu(Element[str]):
             delta: Direction to navigate (1 for next, -1 for previous)
         """
         if not self.has_border:
+            size = self.state_machine.size()
+            wrapped = not 0 <= self.position + delta < size
+            self.last_move_wrapped = wrapped
             self.dispatch_event("on_change", self)
-            self.position = (self.position + delta) % self.state_machine.size()
+            if wrapped:
+                self.dispatch_event("on_wrap", self)
+            self.position = (self.position + delta) % size
             self.activate_current_state()
         else:
             new_position = self.position + delta
@@ -300,6 +313,7 @@ class Menu(Element[str]):
 
 
 Menu.register_event_type("on_change")
+Menu.register_event_type("on_wrap")
 Menu.register_event_type("on_border")
 Menu.register_event_type("on_submit")
 Menu.register_event_type("on_letter_navigation_fail")

@@ -147,6 +147,28 @@ def test_setup_resets_progress_when_state_is_reentered(
     change_state.assert_called_once_with("game", False)
 
 
+def test_refocus_repeats_current_page_without_resetting_state(
+    speak: object, mocker: MockerFixture
+) -> None:
+    state, window = _make_state(next_state_key="game")
+    change_state = _start(state, mocker)
+    _press(state, key.RETURN)
+    speak.reset_mock()  # type: ignore[attr-defined]
+    other_change_state = mocker.MagicMock()
+
+    assert state.refocus(other_change_state)
+
+    speak.assert_called_once_with(  # type: ignore[attr-defined]
+        "Second page.", interrupt=False, log_message=False
+    )
+    assert state.page_index == 1
+    assert window.pushed == [state.key_handler]
+    _press(state, key.RETURN)
+    _press(state, key.RETURN)
+    change_state.assert_called_once_with("game", False)
+    other_change_state.assert_not_called()
+
+
 def test_exit_pops_its_handler(speak: object, mocker: MockerFixture) -> None:
     state, window = _make_state()
     _start(state, mocker)

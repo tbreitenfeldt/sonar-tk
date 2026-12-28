@@ -3,6 +3,22 @@
 This guide covers the newer UI element features: the multiline text viewer,
 dialog helper functions, text input history, and text label keyboard shortcuts.
 
+## Window focus announcements
+
+When a window regains focus, the screen reader normally announces its native
+window title. SonarTk then calls the focused element's `setup` to repeat its
+announcement: for example, a menu announces its label and role followed by
+its selected item, while a text box announces its current value. The current
+selection and input remain unchanged. Set
+`speak_current_element_on_window_focus=False` in `open_window` to disable
+SonarTk's announcement.
+
+Custom `Element.setup` implementations should check `self.is_refocusing`
+before performing one-time initialization or dispatching events. During a
+refocus, `super().setup` announces the element without reattaching handlers
+or dispatching `on_focus`. Windows with an overlay outside the main state
+machine can override `focus_state()` to return the overlay's active state.
+
 ## MultilineTextBox
 
 `MultilineTextBox` is a read-only, line-by-line text viewer. It extends

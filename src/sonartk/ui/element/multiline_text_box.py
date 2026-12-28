@@ -133,12 +133,13 @@ class MultilineTextBox(TextBox):
     ) -> bool:
         """Announce the label (or role when label is empty) and the currently focused line."""
         Element.setup(self, change_state, interrupt_speech)
-        if not self.label:
+        if not self.label and not self.is_refocusing:
             speech_manager.output(
                 self.role, interrupt=interrupt_speech, log_message=False
             )
-        self.line_index = self._line_index_from_position()
-        self._preferred_column = self._column_for_position(self.position)
+        if not self.is_refocusing:
+            self.line_index = self._line_index_from_position()
+            self._preferred_column = self._column_for_position(self.position)
         self.speak_current_line(interrupt=False)
         return True
 

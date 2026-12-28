@@ -32,6 +32,7 @@ class Element(Generic[V], UIComponent, State, EventDispatcher):
         self.role: str = role
         self._value: Optional[V] = value
         self.use_key_handler: bool = use_key_handler
+        self._refocusing: bool = False
 
         if self.use_key_handler:
             self.key_handler: KeyHandler = KeyHandler()
@@ -56,10 +57,13 @@ class Element(Generic[V], UIComponent, State, EventDispatcher):
             setup behavior minimal and deterministic where possible so failures
             do not leave the state machine and handler stack out of sync.
         """
-        if self.label:
+        if self.label or (self.is_refocusing and self.role):
             speech_manager.output(
                 self.name, interrupt=interrupt_speech, log_message=False
             )
+
+        if self.is_refocusing:
+            return True
 
         if self.use_key_handler:
             self.key_handler.activate(reset_state=True)
@@ -67,6 +71,19 @@ class Element(Generic[V], UIComponent, State, EventDispatcher):
 
         self.dispatch_event("on_focus", self)
         return True
+
+    @property
+    def is_refocusing(self) -> bool:
+        """Whether setup is repeating announcements for window activation."""
+        return self._refocusing
+
+    def refocus(self, change_state: Callable[[str, Any], None]) -> bool:
+        """Repeat setup speech without attaching handlers or dispatching focus."""
+        self._refocusing = True
+        try:
+            return self.setup(change_state, interrupt_speech=False)
+        finally:
+            self._refocusing = False
 
     # override
     def update(self, delta_time: float) -> bool:

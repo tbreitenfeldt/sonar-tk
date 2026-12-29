@@ -29,6 +29,18 @@
 
 ::: sonartk.orchestration.paged_text_state
 
+## dialogue
+
+::: sonartk.orchestration.dialogue
+
+## npc
+
+::: sonartk.orchestration.npc
+
+## inventory
+
+::: sonartk.orchestration.inventory
+
 ## scene_audio_state
 
 ::: sonartk.orchestration.scene_audio_state

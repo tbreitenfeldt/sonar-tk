@@ -39,6 +39,13 @@ __all__ = [
     "DialogueError",
     "DialogueNode",
     "dialogue_from_dict",
+    "register_npc",
+    "COLLECTIBLE_CATEGORY",
+    "Inventory",
+    "WorldState",
+    "placement_key",
+    "remaining_map",
+    "register_pickups",
     "MapGridGameBuilder",
     "MapSoundNavigationController",
     "SceneAudioState",
@@ -153,6 +160,15 @@ if TYPE_CHECKING:
         DialogueNode,
         dialogue_from_dict,
     )
+    from sonartk.orchestration.npc import register_npc
+    from sonartk.orchestration.inventory import (
+        COLLECTIBLE_CATEGORY,
+        Inventory,
+        WorldState,
+        placement_key,
+        register_pickups,
+        remaining_map,
+    )
     from sonartk.orchestration.scene_audio_state import (
         SceneAudioState,
         ScheduledSceneSounds,
@@ -208,6 +224,13 @@ _LAZY_MODULES = {
     "DialogueError": "dialogue",
     "DialogueNode": "dialogue",
     "dialogue_from_dict": "dialogue",
+    "register_npc": "npc",
+    "COLLECTIBLE_CATEGORY": "inventory",
+    "Inventory": "inventory",
+    "WorldState": "inventory",
+    "placement_key": "inventory",
+    "remaining_map": "inventory",
+    "register_pickups": "inventory",
     "MessageActionState": "message_action_state",
     "MapSoundNavigationController": "map_sound_navigation",
     "AmbientTileSoundConfig": "map_sound_navigation",

@@ -5,6 +5,9 @@
 ### Added
 
 * **Branching dialogue**: `Dialogue` data (`dialogue_from_dict` validates it) and `DialogueController`, which speaks each node's pages and offers replies in a menu.
+* **Non-player characters**: `register_npc` adds a talking character to a `MapPlaySession`, with an optional `mute` list of sound keys or players for the length of a talk, and `on_start` and `on_end` hooks.
+* **Items and inventory**: `Inventory`, `WorldState`, `remaining_map` and `register_pickups` let the player pick up authored map objects, with all-or-nothing updates. `MapScreenController(prepare_definition=...)` keeps taken items off reloaded maps.
+* **Session player registry**: `MapPlaySession.register_players` and `audio_players()` collect every map sound source. `attach_side_cue` registers its cue automatically.
 * **Menu wrap event**: `Menu` dispatches `on_wrap` (after `on_change`) when next/previous passes an end of a borderless menu, and sets `last_move_wrapped` so `on_change` handlers can tell.
 * **Dynamic map objects**: `MapObjectLifecycle.add(spec)` and `.remove(name)` change a loaded map at runtime and roll back fully if any step fails.
 * **Map interactions**: indexed lookup by tile, registered actions (`register_action`), shared descriptions, and `add`, `remove`, `contains`, `snapshot` and `action` on `MapInteractionController`.

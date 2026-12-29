@@ -136,6 +136,7 @@ def test_attached_cue_follows_moves_and_stops(
             grid=SimpleNamespace(current_coordinates=(1, 1)),
             add_move_listener=move_listener,
             add_stop_audio_listener=stop_listener,
+            register_players=Mock(),
         ),
     )
     cue = SideCue(

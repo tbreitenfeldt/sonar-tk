@@ -22,7 +22,10 @@ from sonartk.orchestration.map_play_session import (
 from sonartk.orchestration.map_sound_navigation import TerrainAudioProfile
 from sonartk.orchestration.object_types import object_tile_name
 from sonartk.orchestration.paged_text_state import PagedTextState
-from sonartk.orchestration.proximity_audio import ProximityAudioEmitter
+from sonartk.orchestration.proximity_audio import (
+    EXIT_EMITTER_PREFIX,
+    ProximityAudioEmitter,
+)
 from sonartk.sound import sound_manager
 from sonartk.ui.window import Window
 from sonartk.util import Coordinates, speech_manager
@@ -74,6 +77,9 @@ class MapScreenController:
         door_beacon: If given, every exit that has its own sound (a door)
             gives off this looping sound, so doors can be found by ear
             without being mistaken for ordinary exits.
+        prepare_definition: Applied to a map's definition each time it is
+            loaded, such as to leave out items already picked up with
+            ``remaining_map``.
     """
 
     def __init__(
@@ -104,6 +110,9 @@ class MapScreenController:
         exit_sound: Optional[ObjectSound] = None,
         door_beacon: Optional[ObjectSound] = None,
         announce_map_name: bool = True,
+        prepare_definition: Optional[
+            Callable[[MapDefinition], MapDefinition]
+        ] = None,
     ) -> None:
         self.window = window
         self.terrain_audio_profiles = terrain_audio_profiles
@@ -127,6 +136,7 @@ class MapScreenController:
         self.exit_sound = exit_sound
         self.door_beacon = door_beacon
         self.announce_map_name = announce_map_name
+        self.prepare_definition = prepare_definition
         self.switcher: MapSwitcher[LoadedMap] = MapSwitcher()
         for map_key, definition in definitions.items():
             self.switcher.register(map_key, self._loader(definition))
@@ -141,7 +151,12 @@ class MapScreenController:
         self, definition: MapDefinition
     ) -> Callable[[Optional[Coordinates]], LoadedMap]:
         def load(spawn: Optional[Coordinates]) -> LoadedMap:
-            return load_map(definition, self.tile_factory, spawn)
+            available = (
+                definition
+                if self.prepare_definition is None
+                else self.prepare_definition(definition)
+            )
+            return load_map(available, self.tile_factory, spawn)
 
         return load
 
@@ -273,11 +288,13 @@ class MapScreenController:
                 self.exit_sound if map_exit.sound is None else self.door_beacon
             )
             if sound is not None:
-                emitters[f"exit:{index}"] = ProximityAudioEmitter(
-                    sound_path=sound.sound_file,
-                    source_coordinates=map_exit.coordinates,
-                    max_distance_tiles=sound.max_distance_tiles,
-                    base_volume=sound.volume,
+                emitters[f"{EXIT_EMITTER_PREFIX}{index}"] = (
+                    ProximityAudioEmitter(
+                        sound_path=sound.sound_file,
+                        source_coordinates=map_exit.coordinates,
+                        max_distance_tiles=sound.max_distance_tiles,
+                        base_volume=sound.volume,
+                    )
                 )
         return emitters
 

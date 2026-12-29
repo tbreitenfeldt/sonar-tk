@@ -128,6 +128,7 @@ class MapPlaySession:
         ] = []
         self._move_listeners: list[Callable[[Coordinates, MapTile], None]] = []
         self._stop_audio_listeners: list[Callable[[], None]] = []
+        self._player_providers: list[Callable[[], Iterable[Player]]] = []
         self._owned_states: set[str] = set()
         self.describe_tile = describe_tile
         self.map_name = map_name
@@ -215,6 +216,27 @@ class MapPlaySession:
         )
         self.navigation.update_ambient_sound(start)
         self.objects.update_at(start)
+
+    def register_players(
+        self, provider: Callable[[], Iterable[Player]]
+    ) -> None:
+        """Include a sound source's players in ``audio_players``.
+
+        ``provider`` is called each time the players are needed, so players
+        replaced after audio-device recovery are picked up.
+        """
+        self._player_providers.append(provider)
+
+    def audio_players(self) -> tuple[Player, ...]:
+        """Return the movement, ambient, object and registered players."""
+        ambient = self.navigation.ambient_player
+        players = [self.navigation.player]
+        if ambient is not None:
+            players.append(ambient)
+        players.extend(self.objects.players.values())
+        for provider in self._player_providers:
+            players.extend(provider())
+        return tuple(players)
 
     def release(self) -> None:
         """Stop sounds and remove this session's screen and states."""

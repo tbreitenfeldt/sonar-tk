@@ -6,9 +6,11 @@ from pytest_mock import MockerFixture
 
 from sonartk.map_builder import Map2d, MapTile
 from sonartk.map_builder.map_2d.map_object.character import Character
+from sonartk.orchestration.dialogue import dialogue_from_dict
 from sonartk.orchestration.map_interaction import InteractableObject
 from sonartk.orchestration.map_play_session import MapPlaySession
 from sonartk.orchestration.map_sound_navigation import TerrainAudioProfile
+from sonartk.orchestration.npc import register_npc
 from sonartk.orchestration.proximity_audio import ProximityAudioEmitter
 from sonartk.ui.window import Window
 from sonartk.util import Coordinates, Direction
@@ -283,3 +285,122 @@ def test_tile_names_are_spoken_with_spaces() -> None:
 def test_blend_ambient_is_passed_to_navigation(sound: dict) -> None:
     assert _session(blend_ambient=True).navigation.blend_ambient is True
     assert _session().navigation.blend_ambient is False
+
+
+def test_registered_players_follow_the_session_players(
+    mocker: MockerFixture, sound: dict
+) -> None:
+    session = _session()
+    cue = mocker.Mock()
+    session.register_players(lambda: (cue,))
+
+    assert session.audio_players()[0] is session.navigation.player
+    assert session.audio_players()[-1] is cue
+
+
+@pytest.mark.parametrize("chosen_late", [False, True])
+def test_npc_mutes_the_named_sounds_until_the_talk_ends(
+    mocker: MockerFixture,
+    sound: dict,
+    caplog: pytest.LogCaptureFixture,
+    chosen_late: bool,
+) -> None:
+    session = _session()
+    mocker.patch.object(session.window, "transition_to")
+    mocker.patch(
+        "sonartk.sound.paused_audio.sound_manager.resolve_recovered_player",
+        side_effect=lambda player: player,
+    )
+    keyed, direct, other = mocker.Mock(), mocker.Mock(), mocker.Mock()
+    session.objects.players = {"ann": keyed, "fire": other}
+    targets = ["ann", direct, "missing"]
+
+    controller = register_npc(
+        session,
+        name="ann",
+        coordinates=(2, 1),
+        dialogue=dialogue_from_dict(
+            {"start": "hi", "nodes": {"hi": {"pages": ["Hi."]}}}
+        ),
+        speaker="Ann",
+        mute=(lambda: targets) if chosen_late else targets,
+    )
+    action = session.interaction.action("ann")
+    assert action is not None
+    action()
+
+    keyed.pause.assert_called_once_with()
+    direct.pause.assert_called_once_with()
+    other.pause.assert_not_called()
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    assert "'missing'" in caplog.text
+
+    controller.text.dispatch_event("on_complete", controller.text)
+
+    keyed.play.assert_called_once_with()
+    direct.play.assert_called_once_with()
+
+
+def test_npc_restores_muted_sounds_when_a_talk_fails_to_start(
+    mocker: MockerFixture, sound: dict
+) -> None:
+    session = _session()
+    mocker.patch(
+        "sonartk.sound.paused_audio.sound_manager.resolve_recovered_player",
+        side_effect=lambda player: player,
+    )
+    player = mocker.Mock()
+    register_npc(
+        session,
+        name="ann",
+        coordinates=(2, 1),
+        dialogue=dialogue_from_dict(
+            {"start": "hi", "nodes": {"hi": {"pages": ["Hi."]}}}
+        ),
+        speaker="Ann",
+        mute=[player],
+        on_start=mocker.Mock(side_effect=RuntimeError("boom")),
+    )
+    action = session.interaction.action("ann")
+    assert action is not None
+
+    with pytest.raises(RuntimeError):
+        action()
+
+    player.play.assert_called_once_with()
+
+
+def test_npc_tells_the_game_when_a_talk_starts_and_ends(
+    mocker: MockerFixture, sound: dict
+) -> None:
+    session = _session()
+    mocker.patch.object(session.window, "transition_to")
+    on_start, on_end = mocker.Mock(), mocker.Mock()
+
+    controller = register_npc(
+        session,
+        name="ann",
+        coordinates=(2, 1),
+        dialogue=dialogue_from_dict(
+            {"start": "hi", "nodes": {"hi": {"pages": ["Hi."]}}}
+        ),
+        speaker="Ann",
+        on_start=on_start,
+        on_end=on_end,
+    )
+    action = session.interaction.action("ann")
+    assert action is not None
+    action()
+
+    assert controller.active
+    on_start.assert_called_once_with()
+    on_end.assert_not_called()
+
+    controller.text.dispatch_event("on_complete", controller.text)
+
+    on_end.assert_called_once_with()
+
+    session.release()
+
+    assert not session.window.state_machine.contains(controller.text_key)
+    assert not session.window.state_machine.contains(controller.reply_key)

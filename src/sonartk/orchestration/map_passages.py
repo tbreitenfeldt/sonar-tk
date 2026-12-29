@@ -9,7 +9,10 @@ from typing import Any, Callable, Iterable, Mapping
 from sonartk.map_builder import DocumentExit, MapDocument, MapDocumentError
 from sonartk.orchestration.map_definition import ObjectSound
 from sonartk.orchestration.map_exits import MapExit
-from sonartk.orchestration.proximity_audio import ProximityAudioEmitter
+from sonartk.orchestration.proximity_audio import (
+    EXIT_EMITTER_PREFIX,
+    ProximityAudioEmitter,
+)
 from sonartk.util import Coordinates
 
 SoundResolver = Callable[[str, str], str]
@@ -193,7 +196,7 @@ def passage_exit_emitters(
             ):
                 raise ValueError(f"Exit conflicts with passage at {tile}.")
             claimed.add(tile)
-            result.pop(f"exit:{index}", None)
+            result.pop(f"{EXIT_EMITTER_PREFIX}{index}", None)
         first_index, _ = indices[passage.tiles[0]]
-        result[f"exit:{first_index}"] = passage.emitter()
+        result[f"{EXIT_EMITTER_PREFIX}{first_index}"] = passage.emitter()
     return result

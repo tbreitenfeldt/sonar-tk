@@ -274,11 +274,128 @@ edges as matches. `nearest_by_side` exposes the same search without creating
 players. A stopped cue cannot be restarted; create a new cue for a new
 session. The application supplies its terrain matching and sound policy.
 
+`attach_side_cue` also registers the cue's players with the session, so they
+appear in `session.audio_players()`, for example to pause them all with a
+menu. Register any other map sound source the same way:
+
+```python
+session.register_players(lambda: (footstep_effect_player,))
+```
+
+The provider is called each time, so players replaced after audio-device
+recovery are picked up.
+
 For cues that follow the listener, `listener_space` can convert a world-space
 offset to OpenAL listener-space coordinates (right, up, backward). These sources
 remain stable while the listener moves, avoiding a momentary pan before the
 cue updates. The application must keep the conversion consistent with the
 listener's orientation; update the cue when that orientation changes.
+
+## Dialogue and non-player characters
+
+`dialogue_from_dict` turns data, usually from JSON, into a branching
+conversation. Each node has spoken `pages` and optional `choices`; a node
+without choices, or a choice without `goto`, ends the talk. `register_npc`
+lets the player start it by interacting with the character's tile:
+
+```python
+from sonartk.orchestration import dialogue_from_dict, register_npc
+
+dialogue = dialogue_from_dict({
+    "start": "hello",
+    "nodes": {
+        "hello": {
+            "pages": ["Fine day for it."],
+            "choices": [
+                {"text": "Ask about the sea", "goto": "sea"},
+                {"text": "Say goodbye"},
+            ],
+        },
+        "sea": {"pages": ["Rough past the point."]},
+    },
+})
+register_npc(
+    session,
+    name="fisherman",
+    coordinates=(6, 3),
+    dialogue=dialogue,
+    speaker="Silas",
+    introduction="Silas, fisherman",
+)
+```
+
+Nothing is muted unless the game asks. Pass `mute` the sounds to silence for
+the length of a talk, as object sound keys, players, or both. Sounds that
+were playing are paused and resume when the talk ends. A key with no object
+sound is logged as a warning and ignored:
+
+```python
+register_npc(
+    session,
+    name="fisherman",
+    coordinates=(6, 3),
+    dialogue=dialogue,
+    speaker="Silas",
+    mute=["fisherman", "campfire"],
+)
+```
+
+Pass a callable instead to choose the sounds when the talk starts, such as
+players created after the character is registered:
+`mute=lambda: ["fisherman", *wall_cue.players]`. Map exit and door sounds are
+keyed with `EXIT_EMITTER_PREFIX` from
+`sonartk.orchestration.proximity_audio`. Use `on_start` and `on_end` for
+anything else, such as lowering music, and `DialogueController` directly for
+conversations that are not tied to a map character.
+
+## Items and inventory
+
+Object types in the `collectible` category are items, and each map object of
+such a type is one placement of it. `Inventory` records the items carried and
+`WorldState` the placements taken; save `inventory.collected` and
+`world_state.removed`, and give them back with each `restore`.
+
+`register_pickups` lets the player take an item by interacting with it.
+Either everything changes (inventory, world state and map) or nothing does.
+The game decides what is said or played through `on_pickup`:
+
+```python
+from sonartk.orchestration import (
+    Inventory,
+    MapScreenController,
+    WorldState,
+    register_pickups,
+    remaining_map,
+)
+
+inventory = Inventory(definitions, object_types)
+world_state = WorldState()
+
+controller = MapScreenController(
+    window,
+    definitions,
+    terrain_audio_profiles=profiles,
+    tile_factory=tile_factory,
+    # Keeps taken items gone when a map is entered again.
+    prepare_definition=lambda definition: remaining_map(
+        definition, world_state.removed
+    ),
+)
+
+# For each new session, with its loaded map:
+register_pickups(
+    loaded,
+    session,
+    inventory=inventory,
+    world_state=world_state,
+    on_pickup=lambda name, item: announce(f"Picked up {name}."),
+)
+```
+
+Pass `validate` to `Inventory` to reject item types that break the game's own
+rules, such as one without a collision sound, and `category` to use another
+category name. `remaining_map` leaves out every placement in
+`world_state.removed`, whatever its category.
 
 ## Developer map inspection
 

@@ -255,12 +255,16 @@ class SideCue:
 
 
 def attach_side_cue(session: MapPlaySession, cue: SideCue) -> SideCue:
-    """Make the session update ``cue`` as the player moves, and stop it."""
+    """Make the session update ``cue`` as the player moves, and stop it.
+
+    The cue's players are registered with the session.
+    """
 
     def on_move_success(coordinates: Coordinates, tile: MapTile) -> None:
         cue.update(coordinates)
 
     session.add_move_listener(on_move_success)
     session.add_stop_audio_listener(cue.stop)
+    session.register_players(lambda: cue.players)
     cue.update(session.grid.current_coordinates)
     return cue

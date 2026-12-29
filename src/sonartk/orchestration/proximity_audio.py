@@ -13,6 +13,10 @@ from sonartk.util import Coordinates
 
 SoundPosition = tuple[int, int, int]
 
+# Map exit and door sounds are keyed ``exit:<index>`` so they can be told
+# apart from object sounds.
+EXIT_EMITTER_PREFIX = "exit:"
+
 
 @dataclass(frozen=True)
 class ProximityAudioEmitter:

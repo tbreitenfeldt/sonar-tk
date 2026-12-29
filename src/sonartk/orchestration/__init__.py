@@ -33,6 +33,12 @@ __all__ = [
     "MapSwitcher",
     "MessageActionState",
     "PagedTextState",
+    "Dialogue",
+    "DialogueChoice",
+    "DialogueController",
+    "DialogueError",
+    "DialogueNode",
+    "dialogue_from_dict",
     "MapGridGameBuilder",
     "MapSoundNavigationController",
     "SceneAudioState",
@@ -139,6 +145,14 @@ if TYPE_CHECKING:
     from sonartk.orchestration.map_object_lifecycle import MapObjectLifecycle
     from sonartk.orchestration.message_action_state import MessageActionState
     from sonartk.orchestration.paged_text_state import PagedTextState
+    from sonartk.orchestration.dialogue import (
+        Dialogue,
+        DialogueChoice,
+        DialogueController,
+        DialogueError,
+        DialogueNode,
+        dialogue_from_dict,
+    )
     from sonartk.orchestration.scene_audio_state import (
         SceneAudioState,
         ScheduledSceneSounds,
@@ -188,6 +202,12 @@ _LAZY_MODULES = {
     "MapExitRegistry": "map_exits",
     "MapSwitcher": "map_exits",
     "PagedTextState": "paged_text_state",
+    "Dialogue": "dialogue",
+    "DialogueChoice": "dialogue",
+    "DialogueController": "dialogue",
+    "DialogueError": "dialogue",
+    "DialogueNode": "dialogue",
+    "dialogue_from_dict": "dialogue",
     "MessageActionState": "message_action_state",
     "MapSoundNavigationController": "map_sound_navigation",
     "AmbientTileSoundConfig": "map_sound_navigation",

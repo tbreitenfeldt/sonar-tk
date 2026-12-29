@@ -230,6 +230,10 @@ class MapPlaySession:
         self.window.add(key, state)
         self._owned_states.add(key)
 
+    def own_state_key(self, key: str) -> None:
+        """Remove an already-registered state when this session is released."""
+        self._owned_states.add(key)
+
     def stop_audio(self) -> None:
         """Silence and release the object and ambient tile players."""
         for listener in tuple(self._stop_audio_listeners):

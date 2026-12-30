@@ -20,7 +20,8 @@ from sonartk.map_builder import (
     build_map2d_from_document,
     load_map_document,
 )
-from sonartk.map_builder.map_2d.map_object import MapObject
+from sonartk.map_builder.map_2d.map_object import Character, MapObject
+from sonartk.util import Direction
 from sonartk.orchestration.map_exits import MapExit, MapExitRegistry
 from sonartk.orchestration.object_types import ObjectType, object_tile_name
 from sonartk.util import Coordinates, Direction
@@ -155,6 +156,7 @@ class LoadedMap:
     map2d: Map2d
     exits: MapExitRegistry
     objects: dict[str, MapObject]
+    character: Character
     object_underlays: dict[str, dict[Coordinates, MapTile]] = field(
         default_factory=dict
     )
@@ -180,6 +182,8 @@ def load_map(
     map2d = build_map2d_from_document(
         definition.document, tile_factory, spawn=start
     )
+    character = Character("player", start, Direction.DOWN)
+    map2d.register_character(character)
     underlays: dict[str, dict[Coordinates, MapTile]] = {}
     for spec in definition.objects:
         if not spec.blocking:
@@ -203,7 +207,14 @@ def load_map(
     exits = MapExitRegistry()
     for map_exit in definition.exits:
         exits.add(map_exit)
-    return LoadedMap(definition, map2d, exits, objects, underlays)
+    return LoadedMap(
+        definition,
+        map2d,
+        exits,
+        objects,
+        character=character,
+        object_underlays=underlays,
+    )
 
 
 def _resolve(resolver: Optional[Resolver], name: Optional[str]) -> Any:

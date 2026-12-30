@@ -218,9 +218,9 @@ from sonartk.util import Direction
 hero = Character("hero", (1, 1), Direction.UP)
 map2d = Map2d(
     "arena",
-    hero,
     character_collision_policy="replace",
 )
+map2d.register_character(hero)
 
 ally = Character("ally", (0, 0), Direction.RIGHT)
 blocker = Character("blocker", (1, 0), Direction.LEFT)

@@ -21,10 +21,12 @@ class _FakeMapService:
         self.applied_tiles = dict(updates)
 
     def register_character(self, character: Character) -> Optional[Character]:
+        assert character.coordinates is not None
         self.character_index[character.coordinates] = character
         return None
 
     def remove_character(self, character: Character) -> None:
+        assert character.coordinates is not None
         del self.character_index[character.coordinates]
         self.removed_characters.append(character)
 

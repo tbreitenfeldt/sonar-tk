@@ -12,7 +12,8 @@ from sonartk.util import Direction
 
 def make_map() -> Map2d:
     character = Character("hero", (1, 1), Direction.UP, radius=3)
-    map2d = Map2d("arena", character)
+    map2d = Map2d("arena")
+    map2d.register_character(character)
     map2d.add_row([MapTile("a"), MapTile("b"), MapTile("c")])
     map2d.add_row([MapTile("d"), MapTile("e"), MapTile("f")])
     map2d.add_row([MapTile("g"), MapTile("h"), MapTile("i")])
@@ -22,10 +23,10 @@ def make_map() -> Map2d:
 def test_map2d_init_sets_defaults_and_character_registration() -> None:
     character = Character("hero", (2, 3), Direction.LEFT)
 
-    map2d = Map2d("world", character)
+    map2d = Map2d("world")
+    map2d.register_character(character)
 
     assert map2d.name == "world"
-    assert map2d.character is character
     assert map2d.width == 0
     assert map2d.height == 0
     assert map2d.queries.map2d is map2d
@@ -59,9 +60,9 @@ def test_register_character_replaces_when_policy_allows() -> None:
     hero = Character("hero", (1, 1), Direction.UP)
     map2d = Map2d(
         "world",
-        hero,
         character_collision_policy="replace",
     )
+    map2d.register_character(hero)
     replacement = Character("replacement", (1, 1), Direction.LEFT)
 
     displaced = map2d.register_character(replacement)
@@ -76,9 +77,9 @@ def test_displaced_character_is_unregistered_and_can_be_removed_safely() -> (
     hero = Character("hero", (1, 1), Direction.UP)
     map2d = Map2d(
         "world",
-        hero,
         character_collision_policy="replace",
     )
+    map2d.register_character(hero)
     replacement = Character("replacement", (1, 1), Direction.LEFT)
 
     displaced = map2d.register_character(replacement)
@@ -114,7 +115,6 @@ def test_move_character_raises_on_coordinate_collision_by_default() -> None:
 def test_move_character_replaces_when_policy_allows() -> None:
     map2d = Map2d(
         "world",
-        Character("hero", (1, 1), Direction.UP),
         character_collision_policy="replace",
     )
     map2d.add_row([MapTile("x"), MapTile("y")])
@@ -128,7 +128,7 @@ def test_move_character_replaces_when_policy_allows() -> None:
 
     assert displaced is blocker
     assert map2d.character_index[(1, 0)] is ally
-    assert blocker.coordinates == (1, 0)
+    assert blocker.coordinates is None
 
 
 def test_register_character_raises_for_out_of_bounds_coordinates() -> None:
@@ -216,7 +216,6 @@ def test_register_map_object_raises_on_coordinate_collision_by_default() -> (
 def test_move_map_object_replaces_when_policy_allows() -> None:
     map2d = Map2d(
         "world",
-        Character("hero", (1, 1), Direction.UP),
         object_collision_policy="replace",
     )
     map2d.add_row([MapTile("x"), MapTile("y")])
@@ -230,7 +229,7 @@ def test_move_map_object_replaces_when_policy_allows() -> None:
 
     assert displaced is orb
     assert map2d.object_index[(1, 0)] is chest
-    assert orb.coordinates == (1, 0)
+    assert orb.coordinates is None
 
 
 def test_register_map_object_raises_for_out_of_bounds_coordinates() -> None:
@@ -251,7 +250,7 @@ def test_move_map_object_raises_for_out_of_bounds_destination() -> None:
 
 
 def test_add_row_sets_width_and_updates_height() -> None:
-    map2d = Map2d("world", Character("hero", (0, 0), Direction.UP))
+    map2d = Map2d("world")
 
     map2d.add_row([MapTile("x"), MapTile("y")])
     map2d.add_row([MapTile("a"), MapTile("b")])
@@ -261,7 +260,7 @@ def test_add_row_sets_width_and_updates_height() -> None:
 
 
 def test_add_row_prepends_new_rows_at_y_zero() -> None:
-    map2d = Map2d("world", Character("hero", (0, 0), Direction.UP))
+    map2d = Map2d("world")
 
     map2d.add_row([MapTile("old-left"), MapTile("old-right")])
     map2d.add_row([MapTile("new-left"), MapTile("new-right")])
@@ -273,7 +272,7 @@ def test_add_row_prepends_new_rows_at_y_zero() -> None:
 
 
 def test_add_row_rejects_inconsistent_width() -> None:
-    map2d = Map2d("world", Character("hero", (0, 0), Direction.UP))
+    map2d = Map2d("world")
     map2d.add_row([MapTile("x"), MapTile("y")])
 
     with pytest.raises(IndexError, match="Map Width: 2"):
@@ -322,7 +321,7 @@ def test_set_tile_raises_for_out_of_range_coordinates() -> None:
 
 
 def test_tile_revision_starts_at_zero_and_counts_add_row() -> None:
-    map2d = Map2d("world", Character("hero", (0, 0), Direction.UP))
+    map2d = Map2d("world")
     assert map2d.tile_revision == 0
 
     map2d.add_row([MapTile("x"), MapTile("y")])
@@ -431,7 +430,7 @@ def test_get_coordinate_hit_returns_none_when_tile_filter_misses() -> None:
 
 def test_check_radius_scans_surrounding_tiles() -> None:
     map2d = make_map()
-    hits = list(map2d.queries.iter_radius_hits((1, 1)))
+    hits = list(map2d.queries.iter_radius_hits((1, 1), radius=3))
     seen = {hit.coordinates for hit in hits}
 
     expected = {
@@ -450,20 +449,21 @@ def test_check_radius_scans_surrounding_tiles() -> None:
 def test_check_radius_with_tile_filter_only_returns_matching_hits() -> None:
     map2d = make_map()
 
-    hits = list(map2d.queries.iter_radius_hits((1, 1), tile_names=["f"]))
+    hits = list(
+        map2d.queries.iter_radius_hits((1, 1), tile_names=["f"], radius=3)
+    )
 
     assert [hit.coordinates for hit in hits] == [(2, 1)]
     assert hits[0].tile is not None and hits[0].tile.name == "f"
 
 
 def test_check_radius_with_radius_one_scans_nothing() -> None:
-    character = Character("hero", (1, 1), Direction.UP, radius=1)
-    map2d = Map2d("arena", character)
+    map2d = Map2d("arena")
     map2d.add_row([MapTile("a"), MapTile("b"), MapTile("c")])
     map2d.add_row([MapTile("d"), MapTile("e"), MapTile("f")])
     map2d.add_row([MapTile("g"), MapTile("h"), MapTile("i")])
 
-    hits = list(map2d.queries.iter_radius_hits((1, 1)))
+    hits = list(map2d.queries.iter_radius_hits((1, 1), radius=1))
 
     assert hits == []
 
@@ -1542,15 +1542,7 @@ def test_smooth_collinear_short_and_turning_paths() -> None:
     short_path = [(0, 0), (1, 0)]
     turning_path = [(0, 0), (1, 0), (1, 1)]
 
+    assert Map2d("tmp").queries._smooth_collinear(short_path) is short_path
     assert (
-        Map2d(
-            "tmp", Character("hero", (0, 0), Direction.UP)
-        ).queries._smooth_collinear(short_path)
-        is short_path
-    )
-    assert (
-        Map2d(
-            "tmp2", Character("hero", (0, 0), Direction.UP)
-        ).queries._smooth_collinear(turning_path)
-        == turning_path
+        Map2d("tmp2").queries._smooth_collinear(turning_path) == turning_path
     )

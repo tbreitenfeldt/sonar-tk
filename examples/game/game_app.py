@@ -185,8 +185,8 @@ class MapSoundsExampleGame:
             file_name=str(EXAMPLE_DIR / "test.csv"),
             parser=CSVParser(),
             tile_mapper=tile_mapper,
-            character=self.character,
         )
+        self.builder.map2d.register_character(self.character)
 
         self.coin_session = MapObjectCollectionSession[Coin](
             self.builder.map2d,
@@ -223,6 +223,7 @@ class MapSoundsExampleGame:
         self.map_navigation = (
             MapSoundNavigationController.from_terrain_audio_profiles(
                 map2d=self.builder.map2d,
+                character=self.character,
                 terrain_audio_profiles=TERRAIN_AUDIO_PROFILES,
                 player=self.map_navigation_player,
                 position_resolver=as_listener_position,
@@ -313,12 +314,16 @@ class MapSoundsExampleGame:
         profile = TERRAIN_AUDIO_PROFILES[terrain_name]
         return MapTile(terrain_name, is_passable=profile.is_passable)
 
+    def _current_coordinates(self) -> tuple[int, int]:
+        coordinates = self.character.coordinates
+        if coordinates is None:
+            raise RuntimeError("Character is not registered on the map.")
+        return coordinates
+
     def _on_monster_gate_open(self) -> None:
         self.input_gate.unlock()
         self.map_navigation.sound_map["monster"] = str(SFX_DIR / "wall.wav")
-        self.update_monster_ambient_sound(
-            self.builder.map2d.character.coordinates
-        )
+        self.update_monster_ambient_sound(self._current_coordinates())
 
     def _on_monster_gate_close(self) -> None:
         self.map_navigation.sound_map.pop("monster", None)
@@ -331,8 +336,7 @@ class MapSoundsExampleGame:
     ) -> bool:
         return self.proximity_audio.update(
             "monster",
-            listener_coordinates=coordinates
-            or self.builder.map2d.character.coordinates,
+            listener_coordinates=coordinates or self._current_coordinates(),
             is_active=self.monster_gate.is_open,
         )
 
@@ -340,11 +344,11 @@ class MapSoundsExampleGame:
         self,
         coordinates: Optional[tuple[int, int]] = None,
     ) -> None:
-        origin = coordinates or self.builder.map2d.character.coordinates
+        origin = coordinates or self._current_coordinates()
         self.update_monster_ambient_sound(origin)
 
     def refresh_sfx_scaled_audio(self, _: float) -> None:
-        current_coordinates = self.builder.map2d.character.coordinates
+        current_coordinates = self._current_coordinates()
         self.map_navigation.update_ambient_sound(current_coordinates)
         self.update_dynamic_emitters(current_coordinates)
 
@@ -356,7 +360,7 @@ class MapSoundsExampleGame:
         if self.input_gate.is_locked:
             return True
 
-        self.builder.map2d.character.directional_orientation = direction
+        self.character.directional_orientation = direction
         next_coordinates, next_tile = grid.get_next_cell(direction)
         if (
             next_tile is not None
@@ -374,7 +378,7 @@ class MapSoundsExampleGame:
         is_handled = self.map_navigation.on_navigation(grid, direction)
         self.update_dynamic_emitters()
         if not is_handled:
-            current_coordinates = self.builder.map2d.character.coordinates
+            current_coordinates = self._current_coordinates()
             if self.coin_session.has_object_at(current_coordinates):
                 play_spatial_sound(
                     COIN_SOUND,
@@ -394,12 +398,12 @@ class MapSoundsExampleGame:
         self.coin_session.reset()
         self.close_monster_section()
         self.input_gate.reset()
-        self.builder.map2d.character.directional_orientation = Direction.DOWN
+        self.character.directional_orientation = Direction.DOWN
 
         # Keep map indices consistent by moving through Map2d; do not assign
         # character.coordinates directly during reset.
         _ = self.builder.map2d.move_character(
-            self.builder.map2d.character,
+            self.character,
             self.start_coordinates,
         )
         self.grid.current_coordinates = self.start_coordinates
@@ -415,7 +419,7 @@ class MapSoundsExampleGame:
         if self.input_gate.is_locked:
             return True
 
-        current_coordinates = self.builder.map2d.character.coordinates
+        current_coordinates = self._current_coordinates()
         play_spatial_sound(
             SWORD_SOUND,
             current_coordinates,
@@ -423,8 +427,8 @@ class MapSoundsExampleGame:
         )
 
         target_coordinates = step_coordinates(
-            self.builder.map2d.character.coordinates,
-            self.builder.map2d.character.directional_orientation,
+            self._current_coordinates(),
+            self.character.directional_orientation,
             distance=1,
         )
         target_hit = self.builder.map2d.queries.get_coordinate_hit(
@@ -446,7 +450,7 @@ class MapSoundsExampleGame:
         if self.input_gate.is_locked:
             return True
 
-        current_coordinates = self.builder.map2d.character.coordinates
+        current_coordinates = self._current_coordinates()
         if self.coin_session.collect_at(current_coordinates) is not None:
             coins_collected = self.coin_session.collected_count
             coins_remaining = self.coin_session.remaining_count
@@ -489,7 +493,6 @@ class MapSoundsExampleGame:
         self.ambient_monster_player.remove()
 
     def start_game_ambience(self) -> None:
-        self.map_navigation.update_ambient_sound(
-            self.builder.map2d.character.coordinates
-        )
-        self.update_dynamic_emitters(self.builder.map2d.character.coordinates)
+        coordinates = self._current_coordinates()
+        self.map_navigation.update_ambient_sound(coordinates)
+        self.update_dynamic_emitters(coordinates)

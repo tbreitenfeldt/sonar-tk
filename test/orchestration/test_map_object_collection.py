@@ -40,7 +40,8 @@ class BrokenGemFactory:
 
 
 def _make_map() -> Map2d:
-    map2d = Map2d("arena", Character("hero", (1, 1), Direction.UP))
+    map2d = Map2d("arena")
+    map2d.register_character(Character("hero", (1, 1), Direction.UP))
     map2d.add_row([MapTile("a"), MapTile("b"), MapTile("c")])
     map2d.add_row([MapTile("d"), MapTile("e"), MapTile("f")])
     map2d.add_row([MapTile("g"), MapTile("h"), MapTile("i")])
@@ -71,7 +72,9 @@ def test_map_object_collection_session_reset_collect_and_counts() -> None:
     assert session.collected_count == 0
     assert all(gem.coordinates != (1, 1) for gem in gems)
 
-    collected = session.collect_at(gems[0].coordinates)
+    coordinates = gems[0].coordinates
+    assert coordinates is not None
+    collected = session.collect_at(coordinates)
     assert isinstance(collected, Gem)
     assert collected.power == 10
     assert session.remaining_count == 2
@@ -100,6 +103,7 @@ def test_map_object_collection_session_has_object_at_and_collect_missing() -> (
         obj for obj in map2d.object_index.values() if isinstance(obj, Gem)
     )
 
+    assert gem.coordinates is not None
     assert session.has_object_at(gem.coordinates) is True
     assert session.collect_at((9, 9)) is None
 
@@ -142,7 +146,8 @@ def test_map_object_collection_session_reset_replaces_previous_spawn() -> None:
 def test_map_object_collection_session_raises_when_not_enough_passable_tiles() -> (
     None
 ):
-    map2d = Map2d("tiny", Character("hero", (0, 0), Direction.UP))
+    map2d = Map2d("tiny")
+    map2d.register_character(Character("hero", (0, 0), Direction.UP))
     map2d.add_row([MapTile("wall", is_passable=False)])
 
     session = MapObjectCollectionSession[Gem](

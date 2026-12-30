@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Callable, Generic, Optional, TypeVar
 
 from sonartk.map_builder.map_2d import Map2d, MapTile, load_2d_map
-from sonartk.map_builder.map_2d.map_object.character import Character
 from sonartk.map_builder.map_2d.parser.map_parser import MapParser
 from sonartk.ui.element.grid import Grid
 from sonartk.ui.screen.container_screen import ContainerScreen
@@ -65,7 +64,6 @@ class MapGridGameBuilder(Generic[T]):
         file_name: str,
         parser: MapParser[T],
         tile_mapper: Callable[[T], MapTile],
-        character: Character,
     ) -> "MapGridGameBuilder[T]":
         """Load and attach map data for the grid game."""
         self._map2d = load_2d_map(
@@ -73,7 +71,6 @@ class MapGridGameBuilder(Generic[T]):
             file_name,
             parser,
             tile_mapper,
-            character,
         )
         return self
 
@@ -151,7 +148,6 @@ class MapGridGameBuilder(Generic[T]):
             speak_value_on_change=self.speak_value_on_change,
             arrow_key_repeat_interval=self.arrow_key_repeat_interval,
         )
-        grid.current_coordinates = self._map2d.character.coordinates
 
         for handler in self._navigation_handlers:
             grid.push_handlers(on_navigation=handler)

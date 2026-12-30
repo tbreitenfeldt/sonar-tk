@@ -16,7 +16,6 @@ from sonartk.map_builder.map_2d.map_document import (
 )
 from sonartk.map_builder.map_2d.map_tile import MapTile
 from sonartk.orchestration.map_exits import MapExit, MapExitRegistry
-from sonartk.util import Direction
 
 
 def tile_factory(terrain: str) -> MapTile:
@@ -187,12 +186,8 @@ class TestBuildMap:
         assert not map2d.get_tile((0, 2)).is_passable
 
     def test_character_objects_and_sharing(self) -> None:
-        map2d = build_map2d_from_document(
-            make_document(), tile_factory, orientation=Direction.UP
-        )
-        assert map2d.character.coordinates == (1, 0)
-        assert map2d.character.name == "player"
-        assert map2d.character.directional_orientation is Direction.UP
+        map2d = build_map2d_from_document(make_document(), tile_factory)
+        assert map2d.character_index == {}
         boat = map2d.get_map_object_at((2, 1))
         assert boat is not None
         assert boat.name == "boat"
@@ -210,11 +205,8 @@ class TestBuildMap:
 
     def test_spawn_overrides_start_and_is_checked(self) -> None:
         document = make_document()
-        map2d = build_map2d_from_document(
-            document, tile_factory, spawn=(2, 0), character_name="hero"
-        )
-        assert map2d.character.coordinates == (2, 0)
-        assert map2d.character.name == "hero"
+        map2d = build_map2d_from_document(document, tile_factory, spawn=(2, 0))
+        assert map2d.character_index == {}
         with pytest.raises(MapDocumentError, match="outside"):
             build_map2d_from_document(document, tile_factory, spawn=(9, 9))
         with pytest.raises(MapDocumentError, match="not passable"):

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from sonartk.map_builder.map_2d.map_2d import Map2d
-from sonartk.map_builder.map_2d.map_object.character import Character
 from sonartk.map_builder.map_2d.map_tile import MapTile
 
 
@@ -26,7 +25,6 @@ def build_banded_map(
     *,
     width: int,
     bands: Sequence[MapBand],
-    character: Character,
 ) -> Map2d:
     """Build a map from horizontal bands listed from north to south.
 
@@ -39,8 +37,6 @@ def build_banded_map(
         name: Map name.
         width: Number of tiles from west to east.
         bands: Bands ordered from north to south.
-        character: Character registered on the map.
-
     Raises:
         ValueError: If width is not positive, no bands are given, or a band
             has a non-positive row count.
@@ -50,7 +46,7 @@ def build_banded_map(
     if not bands:
         raise ValueError("At least one band is required.")
 
-    map2d = Map2d(name, character)
+    map2d = Map2d(name)
     for band in bands:
         if band.rows <= 0:
             raise ValueError(

@@ -18,13 +18,11 @@ class Map2d:
     def __init__(
         self,
         name: str,
-        character: Character,
         *,
         character_collision_policy: CharacterCollisionPolicy = "error",
         object_collision_policy: ObjectCollisionPolicy = "error",
     ) -> None:
         self.name: str = name
-        self.character: Character = character
         self.tile_map: list[MapTile] = []
         self.tile_revision: int = 0
         self.mutation_revision: int = 0
@@ -42,7 +40,6 @@ class Map2d:
             MappingProxyType(self._object_index)
         )
         self.queries: Map2dQueries = Map2dQueries(self)
-        self.register_character(character)
 
     def _invalidate_path_cache(self) -> None:
         queries = getattr(self, "queries", None)
@@ -150,6 +147,10 @@ class Map2d:
 
     def register_character(self, character: Character) -> Optional[Character]:
         """Register a character and return any displaced occupant at that coordinate."""
+        if character.coordinates is None:
+            raise ValueError(
+                f"Character '{character.name}' has no coordinate."
+            )
         self._validate_coordinate_for_registration(character.coordinates)
         displaced = self._ensure_character_slot_available(
             character.coordinates, character
@@ -165,6 +166,10 @@ class Map2d:
         """Move a character and return any displaced occupant at destination."""
         self._validate_coordinate_for_registration(new_coordinates)
         current_coordinates = character.coordinates
+        if current_coordinates is None:
+            raise LookupError(
+                f"The character {character.name} is not registered."
+            )
         if self._character_index.get(current_coordinates) is not character:
             raise LookupError(
                 f"The character {character.name} is not registered at coordinates {current_coordinates}."
@@ -184,10 +189,13 @@ class Map2d:
     def remove_character(self, character: Character) -> None:
         """Remove a registered character from the coordinate index."""
         current_coordinates = character.coordinates
+        if current_coordinates is None:
+            return
         if self._character_index.get(current_coordinates) is not character:
             return
 
         del self._character_index[current_coordinates]
+        character.coordinates = None
         self.mutation_revision += 1
         self._invalidate_path_cache()
 
@@ -195,6 +203,10 @@ class Map2d:
         self, map_object: MapObject
     ) -> Optional[MapObject]:
         """Register a map object and return any displaced occupant at that coordinate."""
+        if map_object.coordinates is None:
+            raise ValueError(
+                f"Map object '{map_object.name}' has no coordinate."
+            )
         self._validate_coordinate_for_registration(map_object.coordinates)
         displaced = self._ensure_object_slot_available(
             map_object.coordinates, map_object
@@ -210,6 +222,10 @@ class Map2d:
         """Move a map object and return any displaced occupant at destination."""
         self._validate_coordinate_for_registration(new_coordinates)
         current_coordinates = map_object.coordinates
+        if current_coordinates is None:
+            raise LookupError(
+                f"The map object {map_object.name} is not registered."
+            )
         if self._object_index.get(current_coordinates) is not map_object:
             raise LookupError(
                 f"The map object {map_object.name} is not registered at coordinates {current_coordinates}."
@@ -229,10 +245,13 @@ class Map2d:
     def remove_map_object(self, map_object: MapObject) -> None:
         """Remove a registered map object from the coordinate index."""
         current_coordinates = map_object.coordinates
+        if current_coordinates is None:
+            return
         if self._object_index.get(current_coordinates) is not map_object:
             return
 
         del self._object_index[current_coordinates]
+        map_object.coordinates = None
         self.mutation_revision += 1
         self._invalidate_path_cache()
 
@@ -265,6 +284,9 @@ class Map2d:
             return None
 
         del self._object_index[coordinates]
+        removed.coordinates = None
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
         return removed
 
     def _ensure_character_slot_available(
@@ -276,6 +298,7 @@ class Map2d:
 
         if self.character_collision_policy == "replace":
             del self._character_index[coordinates]
+            existing.coordinates = None
             return existing
 
         raise ValueError(
@@ -309,6 +332,7 @@ class Map2d:
 
         if self.object_collision_policy == "replace":
             del self._object_index[coordinates]
+            existing.coordinates = None
             return existing
 
         raise ValueError(

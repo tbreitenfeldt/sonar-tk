@@ -5,6 +5,7 @@ from typing import Callable, Iterable, Mapping, Optional
 import pyglet
 
 from sonartk.map_builder import Map2d, MapTile
+from sonartk.map_builder.map_2d.map_object import Character
 from sonartk.orchestration.map_interaction import (
     DEFAULT_INTERACT_KEYS,
     InteractableObject,
@@ -94,6 +95,7 @@ class MapPlaySession:
         *,
         window: Window,
         map2d: Map2d,
+        character: Character,
         screen_key: str,
         terrain_audio_profiles: Mapping[str, TerrainAudioProfile],
         object_emitters: Optional[Mapping[str, ProximityAudioEmitter]] = None,
@@ -123,6 +125,7 @@ class MapPlaySession:
         self.window = window
         self.listener_orientation = listener_orientation
         self.map2d = map2d
+        self.character = character
         self.screen_key = screen_key
         self.on_move_success = on_move_success
         self._before_move_listeners: list[
@@ -149,13 +152,18 @@ class MapPlaySession:
             speak_value_on_change=False,
             arrow_key_repeat_interval=arrow_key_repeat_interval,
         )
-        self.grid.current_coordinates = map2d.character.coordinates
+        if character.coordinates is None:
+            raise ValueError(
+                "Character must have coordinates before starting a map session."
+            )
+        self.grid.current_coordinates = character.coordinates
 
         self._movement_player = Player()
         self._ambient_player = Player()
         self.navigation = (
             MapSoundNavigationController.from_terrain_audio_profiles(
                 map2d=map2d,
+                character=character,
                 terrain_audio_profiles=terrain_audio_profiles,
                 ignore_unused_profiles=True,
                 blend_ambient=blend_ambient,
@@ -180,7 +188,7 @@ class MapPlaySession:
             keys=interact_keys,
             reach_tiles=interact_reach_tiles,
             on_page_change=on_page_change,
-            facing=lambda: map2d.character.directional_orientation,
+            facing=lambda: character.directional_orientation,
             shared_descriptions=shared_descriptions,
         )
         for binding in locate_keys:
@@ -214,7 +222,11 @@ class MapPlaySession:
         """Place the listener at the player and start nearby sounds."""
         if self._released:
             raise RuntimeError("Cannot start audio on a released session")
-        start = self.map2d.character.coordinates
+        start = self.character.coordinates
+        if start is None:
+            raise RuntimeError(
+                "Cannot start audio for an unregistered character"
+            )
         if self.listener_orientation is not None:
             at, up = self.listener_orientation
             sound_manager.listener.at_orientation = at

@@ -603,9 +603,11 @@ def test_build_tile_reference_from_profiles_uses_passability() -> None:
 
 def test_from_profiles_rejects_unused_ambient_profile_by_default() -> None:
     profiles = _shared_profiles()
+    map2d = _FakeMap2D()
     with pytest.raises(ValueError, match="not present in map"):
         MapSoundNavigationController.from_terrain_audio_profiles(
-            map2d=_FakeMap2D(),  # type: ignore[arg-type]
+            map2d=map2d,  # type: ignore[arg-type]
+            character=map2d.character,  # type: ignore[arg-type]
             terrain_audio_profiles=profiles,
             player=object(),  # type: ignore[arg-type]
             sound_service=_FakeSoundService(),  # type: ignore[arg-type]
@@ -613,8 +615,10 @@ def test_from_profiles_rejects_unused_ambient_profile_by_default() -> None:
 
 
 def test_from_profiles_can_ignore_unused_profiles() -> None:
+    map2d = _FakeMap2D()
     controller = MapSoundNavigationController.from_terrain_audio_profiles(
-        map2d=_FakeMap2D(),  # type: ignore[arg-type]
+        map2d=map2d,  # type: ignore[arg-type]
+        character=map2d.character,  # type: ignore[arg-type]
         terrain_audio_profiles=_shared_profiles(),
         player=object(),  # type: ignore[arg-type]
         sound_service=_FakeSoundService(),  # type: ignore[arg-type]
@@ -855,13 +859,15 @@ def test_refresh_with_no_ambient_config_caches_no_emitters() -> None:
 
 def test_real_map_set_tile_triggers_emitter_rescan() -> None:
     character = Character("hero", (0, 0), Direction.UP)
-    map2d = Map2d("coast", character)
+    map2d = Map2d("coast")
+    map2d.register_character(character)
     sand = MapTile("path")
     for _ in range(3):
         map2d.add_row([sand] * 3)
     sound_service = _FakeSoundService()
     controller = MapSoundNavigationController(
         map2d=map2d,
+        character=character,
         sound_map={"path": "step.wav", "wall": "wall.wav"},
         player=object(),  # type: ignore[arg-type]
         sound_service=sound_service,  # type: ignore[arg-type]
@@ -999,8 +1005,10 @@ def test_stop_ambient_sound_without_a_player_is_safe() -> None:
 
 
 def test_from_terrain_profiles_passes_blend_ambient_through() -> None:
+    map2d = _FakeMap2D()
     controller = MapSoundNavigationController.from_terrain_audio_profiles(
-        map2d=_FakeMap2D(),  # type: ignore[arg-type]
+        map2d=map2d,  # type: ignore[arg-type]
+        character=map2d.character,  # type: ignore[arg-type]
         terrain_audio_profiles={
             "path": TerrainAudioProfile(movement_sound_file="s.wav"),
             "wall": TerrainAudioProfile(

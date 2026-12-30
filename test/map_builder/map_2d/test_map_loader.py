@@ -4,12 +4,10 @@ import pytest
 
 from sonartk.map_builder.map_2d.map_loader import load_2d_map
 from sonartk.map_builder.map_2d.map_tile import MapTile
-from sonartk.map_builder.map_2d.map_object.character import Character
 from sonartk.map_builder.map_2d.parser.map_parser import MapParser
 from sonartk.map_builder.map_2d.parser.stop_parsing_exception import (
     StopParsingException,
 )
-from sonartk.util import Direction
 
 T = TypeVar("T")
 
@@ -37,7 +35,6 @@ class FakeParser(MapParser[T], Generic[T]):
 
 def test_load_2d_map_reads_until_stop_and_closes_parser() -> None:
     parser = FakeParser[str]([["g", "w"], ["w", "g"]])
-    character = Character("hero", (0, 0), Direction.UP)
 
     def mapper(value: str) -> MapTile:
         return (
@@ -46,7 +43,7 @@ def test_load_2d_map_reads_until_stop_and_closes_parser() -> None:
             else MapTile("ground")
         )
 
-    map2d = load_2d_map("test-map", "map.csv", parser, mapper, character)
+    map2d = load_2d_map("test-map", "map.csv", parser, mapper)
 
     assert parser.opened_with == "map.csv"
     assert parser.closed is True
@@ -59,14 +56,11 @@ def test_load_2d_map_reads_until_stop_and_closes_parser() -> None:
 
 def test_load_2d_map_with_empty_parser_data_still_closes() -> None:
     parser = FakeParser[str]([])
-    character = Character("hero", (0, 0), Direction.UP)
-
     map2d = load_2d_map(
         "empty",
         "empty.csv",
         parser,
         lambda _: MapTile("ground"),
-        character,
     )
 
     assert parser.closed is True
@@ -76,12 +70,11 @@ def test_load_2d_map_with_empty_parser_data_still_closes() -> None:
 
 def test_load_2d_map_closes_parser_when_mapper_raises() -> None:
     parser = FakeParser[str]([["g", "w"]])
-    character = Character("hero", (0, 0), Direction.UP)
 
     def failing_mapper(_value: str) -> MapTile:
         raise ValueError("mapper failed")
 
     with pytest.raises(ValueError, match="mapper failed"):
-        load_2d_map("broken", "broken.csv", parser, failing_mapper, character)
+        load_2d_map("broken", "broken.csv", parser, failing_mapper)
 
     assert parser.closed is True

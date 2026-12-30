@@ -16,12 +16,6 @@ def test_map_object_init_sets_name_and_coordinates() -> None:
     assert obj.coordinates == (2, 3)
 
 
-def test_map_object_interact_is_no_op() -> None:
-    obj = MapObject("switch", (1, 1))
-
-    obj.interact()
-
-
 def test_map_object_subclass_can_extend_domain_fields() -> None:
     artifact = SampleMapObject("artifact", (2, 3), score=5)
 

@@ -1,4 +1,4 @@
-from typing import FrozenSet
+from typing import FrozenSet, Mapping, Optional
 
 from sonartk.util import Direction
 
@@ -10,6 +10,8 @@ class MapTile:
         is_passable: bool = True,
         allowed_entry_directions: FrozenSet[Direction] | None = None,
         required_capabilities: FrozenSet[str] = frozenset(),
+        *,
+        metadata: Optional[Mapping[str, object]] = None,
     ) -> None:
         self.name: str = name
         self.is_passable: bool = is_passable
@@ -17,10 +19,7 @@ class MapTile:
             allowed_entry_directions
         )
         self.required_capabilities: FrozenSet[str] = required_capabilities
-
-    def interact(self) -> None:
-        """Interact."""
-        pass
+        self.metadata: dict[str, object] = dict(metadata or {})
 
     def __str__(self) -> str:
         direction_names = (

@@ -186,7 +186,7 @@ def test_load_map_builds_the_map_exits_and_objects() -> None:
     loaded = load_map(definition, _tile)
 
     assert loaded.map2d.width == 3
-    assert loaded.map2d.character.coordinates == (0, 0)
+    assert loaded.character.coordinates == (0, 0)
     assert loaded.objects["sign"].coordinates == (1, 1)
     assert loaded.exits.exit_at((2, 2)) == MapExit((2, 2), "cabin", (0, 0))
 
@@ -194,7 +194,7 @@ def test_load_map_builds_the_map_exits_and_objects() -> None:
 def test_load_map_honours_a_spawn_override() -> None:
     definition = MapDefinition.from_document(_document())
     loaded = load_map(definition, _tile, spawn=(2, 1))
-    assert loaded.map2d.character.coordinates == (2, 1)
+    assert loaded.character.coordinates == (2, 1)
 
 
 def _kinds() -> dict[str, ObjectType]:

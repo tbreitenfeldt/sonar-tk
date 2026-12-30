@@ -88,7 +88,10 @@ class MapObjectLifecycle:
         loaded = self.loaded
         session = self.session
         obj = loaded.objects[name]
-        if loaded.map2d.get_map_object_at(obj.coordinates) is not obj:
+        coordinates = obj.coordinates
+        if coordinates is None:
+            raise LookupError(f"Object {name!r} is not registered.")
+        if loaded.map2d.get_map_object_at(coordinates) is not obj:
             raise LookupError(f"Object {name!r} is not registered.")
         spec = loaded.object_spec(name)
         if spec is None:

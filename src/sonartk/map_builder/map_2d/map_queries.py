@@ -695,10 +695,13 @@ class Map2dQueries:
         self,
         starting_coordinates: Coordinates,
         tile_names: Optional[list[str]] = None,
+        radius: int = 5,
     ) -> Iterator[MapQueryResult]:
         """Yield query hits around a starting point for distances 1..radius-1."""
+        if radius < 1:
+            raise ValueError("radius must be at least 1")
         x, y = starting_coordinates
-        for i in range(1, self.map2d.character.radius):
+        for i in range(1, radius):
             # north
             hit = self.get_coordinate_hit((x, y + i), tile_names)
             if hit is not None:

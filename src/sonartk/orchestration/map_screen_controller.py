@@ -226,6 +226,7 @@ class MapScreenController:
         return MapPlaySession(
             window=self.window,
             map2d=loaded.map2d,
+            character=loaded.character,
             screen_key=f"map:{loaded.definition.key}",
             terrain_audio_profiles={
                 **self.terrain_audio_profiles,

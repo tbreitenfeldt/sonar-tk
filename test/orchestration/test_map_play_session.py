@@ -51,7 +51,9 @@ def sound(mocker: MockerFixture) -> dict[str, object]:
 
 
 def _map2d() -> Map2d:
-    map2d = Map2d("test", Character("player", (1, 1), Direction.DOWN))
+    map2d = Map2d("test")
+    character = Character("player", (1, 1), Direction.DOWN)
+    map2d.register_character(character)
     sand = MapTile("sand")
     wall = MapTile("wall", is_passable=False)
     for _ in range(4):
@@ -60,9 +62,11 @@ def _map2d() -> Map2d:
 
 
 def _session(**kwargs: object) -> MapPlaySession:
+    map2d = _map2d()
     return MapPlaySession(
         window=Window(caption="Test"),
-        map2d=_map2d(),
+        map2d=map2d,
+        character=next(iter(map2d.character_index.values())),
         screen_key="map:test",
         terrain_audio_profiles=PROFILES,
         **kwargs,  # type: ignore[arg-type]
@@ -94,11 +98,11 @@ def test_walking_plays_footsteps_and_blocked_tiles_stop_you(
     play = sound["nav"].play_sound  # type: ignore[attr-defined]
 
     session.grid.dispatch_event("on_navigation", session.grid, Direction.RIGHT)
-    assert session.map2d.character.coordinates == (2, 1)
+    assert session.character.coordinates == (2, 1)
     assert play.call_args.args[0] == "sand.wav"
 
     session.grid.dispatch_event("on_navigation", session.grid, Direction.RIGHT)
-    assert session.map2d.character.coordinates == (2, 1)
+    assert session.character.coordinates == (2, 1)
     assert play.call_args.args[0] == "wall.wav"
 
 
@@ -119,7 +123,7 @@ def test_object_sounds_follow_the_player_and_hook_runs(
 def test_move_success_without_a_hook_is_fine(sound: dict) -> None:
     session = _session()
     session.grid.dispatch_event("on_navigation", session.grid, Direction.LEFT)
-    assert session.map2d.character.coordinates == (0, 1)
+    assert session.character.coordinates == (0, 1)
 
 
 def test_movement_and_audio_listeners_can_be_removed(
@@ -174,9 +178,9 @@ def test_interactables_are_wired_to_the_grid_keys(sound: dict) -> None:
         interactables=[InteractableObject("sign", (1, 2), ("Hello.",))],
         interact_keys=(key.E,),
     )
-    session.map2d.character.directional_orientation = Direction.RIGHT
+    session.character.directional_orientation = Direction.RIGHT
     assert session.interaction.nearest() is None
-    session.map2d.character.directional_orientation = Direction.UP
+    session.character.directional_orientation = Direction.UP
     assert session.interaction.nearest() == "sign"
     assert session.interaction.state_keys == {"sign": "map:test:describe:sign"}
 

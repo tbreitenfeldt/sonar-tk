@@ -25,12 +25,6 @@ def test_map_tile_init_custom_flags() -> None:
     assert tile.required_capabilities == frozenset({"flight"})
 
 
-def test_map_tile_interact_is_no_op() -> None:
-    tile = MapTile("grass")
-
-    tile.interact()
-
-
 def test_map_tile_str_contains_all_fields() -> None:
     tile = MapTile(
         "ledge",

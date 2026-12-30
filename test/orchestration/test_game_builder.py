@@ -47,7 +47,8 @@ def tile_mapper(value: str) -> MapTile:
 
 def _loaded_map() -> Map2d:
     character = Character("Hero", (0, 0), Direction.DOWN)
-    map2d = Map2d("loaded", character)
+    map2d = Map2d("loaded")
+    map2d.register_character(character)
     map2d.add_row([MapTile("path")])
     return map2d
 
@@ -65,7 +66,6 @@ def test_build_wires_window_screen_grid_with_defaults() -> None:
         file_name="test.csv",
         parser=FakeParser([["0", "1"], ["1", "0"]]),
         tile_mapper=tile_mapper,
-        character=Character("Hero", (1, 1), Direction.UP),
     )
 
     built = builder.build()
@@ -78,7 +78,7 @@ def test_build_wires_window_screen_grid_with_defaults() -> None:
     assert built.screen.state_machine.contains("grid")
     assert built.grid.width == 2
     assert built.grid.height == 2
-    assert built.grid.current_coordinates == (1, 1)
+    assert built.grid.current_coordinates == (0, 0)
 
 
 def test_with_loaded_map_is_supported() -> None:
@@ -130,7 +130,6 @@ def test_navigation_and_border_handlers_are_attached() -> None:
             file_name="test.csv",
             parser=FakeParser([["0"]]),
             tile_mapper=tile_mapper,
-            character=Character("Hero", (0, 0), Direction.UP),
         )
         .on_navigation(on_navigation)
         .on_border(on_border)
@@ -174,7 +173,6 @@ def test_grid_input_choreography_does_not_stick_navigation() -> None:
                 ]
             ),
             tile_mapper=tile_mapper,
-            character=Character("Hero", (0, 0), Direction.UP),
         )
         .on_navigation(on_navigation)
         .build()

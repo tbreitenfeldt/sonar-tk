@@ -10,6 +10,7 @@ from sonartk.map_builder.map_2d.map_document import (
     MapDocumentError,
     build_map2d_from_document,
 )
+from sonartk.map_builder.map_2d.map_object import Character
 from sonartk.map_builder.map_2d.map_tile import MapTile
 from sonartk.orchestration.map_sound_navigation import (
     MapSoundNavigationController,
@@ -205,6 +206,8 @@ def _controller(
     descend: float = 0.9,
 ) -> tuple[MapSoundNavigationController, _Sound, Any]:
     map2d = build_map2d_from_document(doc, tile_factory, spawn=start)
+    character = Character("player", start, Direction.UP)
+    map2d.register_character(character)
     sound = _Sound()
     profiles = {
         "sand": TerrainAudioProfile(
@@ -221,6 +224,7 @@ def _controller(
     }
     controller = MapSoundNavigationController.from_terrain_audio_profiles(
         map2d=map2d,
+        character=character,
         terrain_audio_profiles=profiles,
         player=object(),  # type: ignore[arg-type]
         sound_service=sound,  # type: ignore[arg-type]
@@ -232,7 +236,11 @@ def _step(
     controller: MapSoundNavigationController, map2d: Any, target: Coordinates
 ) -> bool:
     return controller.on_navigation(
-        _Grid(map2d.character.coordinates, target, map2d),  # type: ignore[arg-type]
+        _Grid(
+            next(iter(map2d.character_index.values())).coordinates,
+            target,
+            map2d,
+        ),  # type: ignore[arg-type]
         Direction.RIGHT,
     )
 
@@ -275,7 +283,7 @@ class TestNavigation:
         controller, sound, map2d = _controller(doc, (0, 0))
         controller.on_move_blocked = blocked.append
         assert _step(controller, map2d, (1, 0)) is True
-        assert map2d.character.coordinates == (0, 0)
+        assert next(iter(map2d.character_index.values())).coordinates == (0, 0)
         assert sound.calls[0]["file"] == "wall.wav"
         assert blocked == [Direction.RIGHT]
 

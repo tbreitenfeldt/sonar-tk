@@ -64,11 +64,15 @@ class MapObjectCollectionSession(Generic[TMapObject]):
         Reset is transactional. If object creation or registration fails,
         the previous active set is restored and no partial spawn remains.
         """
-        removed_active_objects: list[TMapObject] = []
+        removed_active_objects: list[tuple[TMapObject, Coordinates]] = []
         for existing_object in self._active_objects:
             if self.map2d.is_map_object_registered(existing_object):
+                coordinates = existing_object.coordinates
                 self.map2d.remove_map_object(existing_object)
-                removed_active_objects.append(existing_object)
+                if coordinates is not None:
+                    removed_active_objects.append(
+                        (existing_object, coordinates)
+                    )
 
         self._active_objects = []
         newly_registered_objects: list[TMapObject] = []
@@ -92,8 +96,9 @@ class MapObjectCollectionSession(Generic[TMapObject]):
                     self.map2d.remove_map_object(map_object)
 
             self._active_objects = []
-            for map_object in removed_active_objects:
+            for map_object, coordinates in removed_active_objects:
                 if not self.map2d.is_map_object_registered(map_object):
+                    map_object.coordinates = coordinates
                     self.map2d.register_map_object(map_object)
                 self._active_objects.append(map_object)
             raise

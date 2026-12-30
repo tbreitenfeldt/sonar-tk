@@ -7,9 +7,8 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Union
 
 from sonartk.map_builder.map_2d.map_2d import Map2d
 from sonartk.map_builder.map_2d.map_object import MapObject
-from sonartk.map_builder.map_2d.map_object.character import Character
 from sonartk.map_builder.map_2d.map_tile import MapTile
-from sonartk.util import Coordinates, Direction
+from sonartk.util import Coordinates
 
 MAP_DOCUMENT_VERSION = 1
 
@@ -390,15 +389,12 @@ def build_map2d_from_document(
     tile_factory: Callable[[str], MapTile],
     *,
     spawn: Optional[Coordinates] = None,
-    character_name: str = "player",
-    orientation: Direction = Direction.DOWN,
 ) -> Map2d:
     """Build a ``Map2d`` from a document.
 
     ``tile_factory`` is called once per terrain name used by the map and
     its tile is shared by every cell of that terrain. Objects are
-    registered on the map. The character starts at ``spawn`` or the
-    document's start.
+    registered on the map.
 
     Raises:
         MapDocumentError: If the spawn is outside the map or not passable.
@@ -415,7 +411,7 @@ def build_map2d_from_document(
     if not tiles[document.terrain_at(start)].is_passable:
         raise MapDocumentError(f"The start {start} is not passable.")
 
-    map2d = Map2d(document.key, Character(character_name, start, orientation))
+    map2d = Map2d(document.key)
     for row in document.rows:
         map2d.add_row([tiles[document.legend[code]] for code in row])
     for item in document.objects:

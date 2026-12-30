@@ -6,6 +6,7 @@ from typing import Any, Callable, Mapping, Optional, Protocol, cast
 
 from sonartk.map_builder.map_2d import Map2d, MapTile
 from sonartk.map_builder.map_2d.map_2d import MAX_STEP_HEIGHT
+from sonartk.map_builder.map_2d.map_object import Character
 from sonartk.orchestration.position_glide import PositionGlider
 from sonartk.sound import sound_manager
 from sonartk.sound.openal_lite.openal import Player
@@ -105,6 +106,7 @@ class MapSoundNavigationController:
         map2d: Map2d,
         sound_map: SoundPathMap,
         player: Player,
+        character: Optional[Character] = None,
         sound_service: Optional[_SoundServiceLike] = None,
         position_resolver: Optional[
             Callable[[Coordinates], SoundPosition]
@@ -125,6 +127,12 @@ class MapSoundNavigationController:
         glide_seconds: float = 0.0,
     ) -> None:
         self.map2d = map2d
+        resolved_character = character or getattr(map2d, "character", None)
+        if resolved_character is None:
+            raise ValueError(
+                "MapSoundNavigationController requires a Character."
+            )
+        self.character = resolved_character
         self._glider = PositionGlider(glide_seconds)
         self.slope_pitches = dict(slope_pitches or {})
         self.sound_map = sound_map
@@ -175,6 +183,7 @@ class MapSoundNavigationController:
         cls,
         *,
         map2d: Map2d,
+        character: Character,
         terrain_audio_profiles: Mapping[str, TerrainAudioProfile],
         player: Player,
         sound_service: Optional[_SoundServiceLike] = None,
@@ -227,6 +236,7 @@ class MapSoundNavigationController:
         )
         return cls(
             map2d=map2d,
+            character=character,
             sound_map=sound_map,
             player=player,
             sound_service=sound_service,
@@ -314,7 +324,7 @@ class MapSoundNavigationController:
         Returns True when the event should be handled (blocked movement), and
         False when grid navigation should continue.
         """
-        self.map2d.character.directional_orientation = direction
+        self.character.directional_orientation = direction
         with self._batched():
             return self._navigate(grid, direction)
 
@@ -336,7 +346,8 @@ class MapSoundNavigationController:
         new_position = self.position_resolver(new_coordinates)
 
         if tile.is_passable:
-            here = self.map2d.elevation_at(self.map2d.character.coordinates)
+            assert self.character.coordinates is not None
+            here = self.map2d.elevation_at(self.character.coordinates)
             there = self.map2d.elevation_at(new_coordinates)
             if abs(there - here) > MAX_STEP_HEIGHT:
                 self.play_blocked_sound(grid, direction)
@@ -347,9 +358,7 @@ class MapSoundNavigationController:
             # Replacement policy may return a displaced character; navigation
             # intentionally ignores that value and only advances the active
             # player character.
-            _ = self.map2d.move_character(
-                self.map2d.character, new_coordinates
-            )
+            _ = self.map2d.move_character(self.character, new_coordinates)
             self.sound_service.listener.position = new_position
             self.sound_service.play_sound(
                 sound_file,
@@ -380,7 +389,7 @@ class MapSoundNavigationController:
         Returns True if a blocked collision mapping exists and was played.
         The player turns to face the border either way.
         """
-        self.map2d.character.directional_orientation = direction
+        self.character.directional_orientation = direction
         return self.play_blocked_sound(grid, direction)
 
     def play_blocked_sound(
@@ -425,7 +434,10 @@ class MapSoundNavigationController:
         if self.ambient_player is None or not self.ambient_sound_map:
             return False
 
-        origin = coordinates or self.map2d.character.coordinates
+        origin = coordinates
+        if origin is None:
+            assert self.character.coordinates is not None
+            origin = self.character.coordinates
         if self.blend_ambient:
             return self._update_blended_ambient(origin)
         nearest = self._find_nearest_ambient_emitter(origin)

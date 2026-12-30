@@ -518,7 +518,7 @@ def test_stepping_on_an_exit_switches_maps() -> None:
 
     assert controller.switcher.current_key == "cabin"
     assert controller.session is not None
-    assert controller.session.map2d.character.coordinates == (2, 2)
+    assert controller.session.character.coordinates == (2, 2)
 
 
 def test_an_exit_with_a_sound_plays_it_once_when_taken(

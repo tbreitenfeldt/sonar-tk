@@ -34,7 +34,7 @@ session = MapObjectCollectionSession[Gem](
         coordinates,
         power=5,
     ),
-    excluded_coordinates={map2d.character.coordinates},
+    excluded_coordinates={hero.coordinates},
     object_label="gems",
 )
 

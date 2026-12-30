@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.1] - 2026-12-29
+
+### Changed
+
+* **Breaking: no primary map character**: `Map2d` no longer takes or stores a character. Register characters with `register_character`. `load_2d_map`, `build_banded_map`, `build_map2d_from_document` and `MapGridGameBuilder.with_map` no longer take one, and the builder no longer positions the grid, so set `grid.current_coordinates` yourself.
+* **Breaking: explicit player character**: `MapPlaySession` and `MapSoundNavigationController` require `character`. Use `session.character` or `LoadedMap.character` instead of `map2d.character`.
+* **Breaking: removed entities have no position**: displaced or removed characters and map objects report `coordinates` as `None`.
+* **Breaking: `interact()` removed** from the map classes, where it was an unused stub.
+
+### Added
+
+* `MapTile`, `MapObject` and `Character` accept caller-owned `metadata`.
+* `MapQueries.iter_radius_hits` accepts a `radius` (default 5).
+
 ## [0.4] - 2026-12-29
 
 ### Added
@@ -16,8 +30,6 @@
 
 ### Fixed
 
-* **Breaking map APIs**: `Map2d` no longer requires or stores a primary character. Maps use ordinary character registration; map sessions and navigation controllers receive the player character explicitly. Displaced or removed entities now report no coordinates.
-* **Generic map tiles and objects**: `MapTile` and `MapObject` now accept caller-owned metadata, and the unused `interact()` stubs were removed. Radius queries accept an explicit radius.
 * **Crash when a program exits**: shared audio resources are now released automatically at interpreter exit. Previously OpenAL Soft aborted with `terminate called without an active exception` because the device was still open.
 * **Audio sources accumulating across maps**: sessions release their own sources after leaving, while the final footstep finishes; ambience and flyover players return to the pool. Registered shared players remain owned by their callers. Attachments can register cleanup with `MapPlaySession.add_release_listener`.
 * **Stereo ambience warnings**: listener-relative stereo sounds at the origin no longer report that they cannot pan, including when restored after audio-device recovery.

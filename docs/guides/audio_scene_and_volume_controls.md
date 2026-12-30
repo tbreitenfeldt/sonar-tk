@@ -44,6 +44,7 @@ terrain_audio_profiles = {
 
 controller = MapSoundNavigationController.from_terrain_audio_profiles(
     map2d=map2d,
+    character=hero,
     terrain_audio_profiles=terrain_audio_profiles,
     player=movement_player,
     ambient_player=ambient_player,
@@ -302,7 +303,7 @@ proximity_audio = ProximityAudioController(
 
 proximity_audio.update(
     "monster",
-    listener_coordinates=map2d.character.coordinates,
+    listener_coordinates=hero.coordinates,
     is_active=True,
 )
 ```
@@ -318,8 +319,8 @@ For one-step directional interactions (for example, melee attacks), use
 from sonartk.map_builder.map_2d import step_coordinates
 
 target = step_coordinates(
-    map2d.character.coordinates,
-    map2d.character.directional_orientation,
+    hero.coordinates,
+    hero.directional_orientation,
 )
 ```
 

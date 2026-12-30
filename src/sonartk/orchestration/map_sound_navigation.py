@@ -106,7 +106,7 @@ class MapSoundNavigationController:
         map2d: Map2d,
         sound_map: SoundPathMap,
         player: Player,
-        character: Optional[Character] = None,
+        character: Character,
         sound_service: Optional[_SoundServiceLike] = None,
         position_resolver: Optional[
             Callable[[Coordinates], SoundPosition]
@@ -127,12 +127,7 @@ class MapSoundNavigationController:
         glide_seconds: float = 0.0,
     ) -> None:
         self.map2d = map2d
-        resolved_character = character or getattr(map2d, "character", None)
-        if resolved_character is None:
-            raise ValueError(
-                "MapSoundNavigationController requires a Character."
-            )
-        self.character = resolved_character
+        self.character = character
         self._glider = PositionGlider(glide_seconds)
         self.slope_pitches = dict(slope_pitches or {})
         self.sound_map = sound_map

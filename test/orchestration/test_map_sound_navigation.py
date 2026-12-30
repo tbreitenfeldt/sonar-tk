@@ -12,10 +12,21 @@ from sonartk.map_builder.map_2d.map_object.character import Character
 from sonartk.map_builder.map_2d.map_tile import MapTile
 from sonartk.orchestration.map_sound_navigation import (
     AmbientTileSoundConfig,
-    MapSoundNavigationController,
     TerrainAudioProfile,
 )
+from sonartk.orchestration.map_sound_navigation import (
+    MapSoundNavigationController as _NavigationController,
+)
 from sonartk.util import Coordinates, Direction
+
+
+class MapSoundNavigationController(_NavigationController):
+    """Supply the fake map's test character when a test passes none."""
+
+    def __init__(self, map2d: Any, **kwargs: Any) -> None:
+        if "character" not in kwargs:
+            kwargs["character"] = map2d.character
+        super().__init__(map2d, **kwargs)
 
 
 @dataclass

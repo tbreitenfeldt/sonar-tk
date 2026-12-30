@@ -91,12 +91,14 @@ def test_play_music_stops_existing_music_before_replacing(
     music_player = mocker.MagicMock()
     music_player.playing.return_value = True
     music_player.queue = [object()]
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
 
     loaded_sound = object()
     sound_pool = mocker.MagicMock()
     sound_pool.load.return_value = loaded_sound
-    mocker.patch.object(sound_manager, "sound_pool", sound_pool)
+    mocker.patch.object(sound_manager.get_manager(), "sound_pool", sound_pool)
 
     sound_manager.play_music("music/theme.ogg", loop=False)
 
@@ -115,8 +117,12 @@ def test_play_music_removes_buffer_left_by_stopped_music(
     music_player = mocker.MagicMock()
     music_player.playing.return_value = False
     music_player.queue = [object()]
-    mocker.patch.object(sound_manager, "music_player", music_player)
-    mocker.patch.object(sound_manager, "sound_pool", mocker.MagicMock())
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
+    mocker.patch.object(
+        sound_manager.get_manager(), "sound_pool", mocker.MagicMock()
+    )
 
     sound_manager.play_music("music/theme.ogg")
 
@@ -131,12 +137,14 @@ def test_play_music_does_not_stop_when_nothing_playing(
     music_player = mocker.MagicMock()
     music_player.playing.return_value = False
     music_player.queue = []
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
 
     loaded_sound = object()
     sound_pool = mocker.MagicMock()
     sound_pool.load.return_value = loaded_sound
-    mocker.patch.object(sound_manager, "sound_pool", sound_pool)
+    mocker.patch.object(sound_manager.get_manager(), "sound_pool", sound_pool)
 
     sound_manager.play_music("music/theme.ogg")
 
@@ -154,7 +162,9 @@ def test_play_music_does_not_stop_when_nothing_playing(
 def test_pause_music_calls_player_pause(mocker: MockerFixture) -> None:
     """Test pause_music delegates to music_player.pause."""
     music_player = mocker.MagicMock()
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
 
     sound_manager.pause_music()
 
@@ -164,7 +174,9 @@ def test_pause_music_calls_player_pause(mocker: MockerFixture) -> None:
 def test_resume_music_calls_player_play(mocker: MockerFixture) -> None:
     """Test resume_music delegates to music_player.play."""
     music_player = mocker.MagicMock()
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
 
     sound_manager.resume_music()
 
@@ -174,7 +186,9 @@ def test_resume_music_calls_player_play(mocker: MockerFixture) -> None:
 def test_stop_music_calls_player_stop(mocker: MockerFixture) -> None:
     """Test stop_music delegates to music_player.stop."""
     music_player = mocker.MagicMock()
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    mocker.patch.object(
+        sound_manager.get_manager(), "music_player", music_player
+    )
 
     sound_manager.stop_music()
 
@@ -311,17 +325,19 @@ def test_play_sound_loads_from_path_and_uses_pool_player(
 
     sound_pool = mocker.MagicMock()
     sound_pool.load.return_value = loaded_sound
-    mocker.patch.object(sound_manager, "sound_pool", sound_pool)
+    mocker.patch.object(sound_manager.get_manager(), "sound_pool", sound_pool)
 
     player = mocker.MagicMock()
     player.queue = []
     player_pool = mocker.MagicMock()
     player_pool.get_player.return_value = player
-    mocker.patch.object(sound_manager, "player_pool", player_pool)
+    mocker.patch.object(
+        sound_manager.get_manager(), "player_pool", player_pool
+    )
 
     listener = mocker.MagicMock()
     listener.position = (1, 2, 3)
-    mocker.patch.object(sound_manager, "listener", listener)
+    mocker.patch.object(sound_manager.get_manager(), "listener", listener)
 
     result = sound_manager.play_sound("sfx/select.wav")
 
@@ -339,8 +355,12 @@ def test_play_sound_loads_from_path_and_uses_pool_player(
 
 def test_play_sound_sets_pitch(mocker: MockerFixture) -> None:
     """Test play_sound passes pitch to the player and resets it each call."""
-    mocker.patch.object(sound_manager, "sound_pool", mocker.MagicMock())
-    mocker.patch.object(sound_manager, "player_pool", mocker.MagicMock())
+    mocker.patch.object(
+        sound_manager.get_manager(), "sound_pool", mocker.MagicMock()
+    )
+    mocker.patch.object(
+        sound_manager.get_manager(), "player_pool", mocker.MagicMock()
+    )
     player = mocker.MagicMock()
     player.queue = []
 
@@ -358,10 +378,12 @@ def test_play_sound_uses_given_player_and_position_without_loading(
     sound_obj: Any = object()
 
     sound_pool = mocker.MagicMock()
-    mocker.patch.object(sound_manager, "sound_pool", sound_pool)
+    mocker.patch.object(sound_manager.get_manager(), "sound_pool", sound_pool)
 
     player_pool = mocker.MagicMock()
-    mocker.patch.object(sound_manager, "player_pool", player_pool)
+    mocker.patch.object(
+        sound_manager.get_manager(), "player_pool", player_pool
+    )
 
     player = mocker.MagicMock()
     player.queue = []
@@ -399,7 +421,9 @@ def test_play_sound_adds_effects_and_filters(
     filter_1 = object()
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
 
     sound_manager.play_sound(
@@ -424,7 +448,9 @@ def test_play_sound_reuses_existing_queued_sound(
     player.queue = [sound_obj]
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(5, 5, 5))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(5, 5, 5)),
     )
 
     result = sound_manager.play_sound(sound_obj, player=player)
@@ -501,7 +527,9 @@ def test_play_sound_reapplies_effects_and_filters_when_reusing_queue(
     filter_1 = object()
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
 
     sound_manager.play_sound(
@@ -530,7 +558,9 @@ def test_play_sound_waits_until_finished_when_requested(
     sleep_mock = mocker.patch("sonartk.sound.sound_manager.time.sleep")
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
 
     result = sound_manager.play_sound(
@@ -554,7 +584,9 @@ def test_play_sound_rejects_non_positive_poll_interval(
     player.queue = []
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
 
     with pytest.raises(ValueError, match="poll_interval_seconds must be > 0"):
@@ -577,7 +609,9 @@ def test_play_sound_schedules_non_blocking_on_complete_callback(
     on_complete = mocker.MagicMock()
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
     schedule_mock = mocker.patch(
         "sonartk.sound.sound_manager.pyglet.clock.schedule_interval"
@@ -616,7 +650,9 @@ def test_play_sound_rejects_invalid_completion_poll_interval(
     player.queue = []
 
     mocker.patch.object(
-        sound_manager, "listener", mocker.MagicMock(position=(0, 0, 0))
+        sound_manager.get_manager(),
+        "listener",
+        mocker.MagicMock(position=(0, 0, 0)),
     )
 
     with pytest.raises(
@@ -905,10 +941,13 @@ def test_cleanup_releases_all_audio_resources(mocker: MockerFixture) -> None:
     listener = mocker.MagicMock()
     music_player = mocker.MagicMock()
 
-    mocker.patch.object(sound_manager, "sound_pool", sound_pool)
-    mocker.patch.object(sound_manager, "player_pool", player_pool)
-    mocker.patch.object(sound_manager, "listener", listener)
-    mocker.patch.object(sound_manager, "music_player", music_player)
+    manager = SoundManager(
+        listener=listener,
+        sound_pool=sound_pool,
+        player_pool=player_pool,
+        music_player=music_player,
+    )
+    mocker.patch.object(sound_manager, "_default_manager", manager)
 
     sound_manager.cleanup()
     sound_manager.cleanup()
@@ -1752,17 +1791,10 @@ def test_rebuild_audio_graph_resumes_music_with_saved_seek_ratio(
     )
 
 
-def test_rebuild_audio_graph_updates_module_globals(
+def test_rebuild_audio_graph_is_visible_through_module_accessors(
     mocker: MockerFixture,
 ) -> None:
-    """Recovery should update module globals used by wrapper sync."""
-    from sonartk.sound import sound_manager as module
-
-    old_listener = module.listener
-    old_sound_pool = module.sound_pool
-    old_player_pool = module.player_pool
-    old_music_player = module.music_player
-
+    """Module-level accessors follow the objects rebuilt by recovery."""
     listener = mocker.MagicMock()
     listener.position = (0, 0, 0)
     sound_pool = mocker.MagicMock()
@@ -1804,16 +1836,13 @@ def test_rebuild_audio_graph_updates_module_globals(
         manager, "_safe_current_output_name", return_value="Speakers"
     )
 
-    assert manager._rebuild_audio_graph()
-    assert module.listener is new_listener
-    assert module.sound_pool is new_sound_pool
-    assert module.player_pool is new_player_pool
-    assert module.music_player is new_music_player
+    mocker.patch.object(sound_manager, "_default_manager", manager)
 
-    module.listener = old_listener
-    module.sound_pool = old_sound_pool
-    module.player_pool = old_player_pool
-    module.music_player = old_music_player
+    assert manager._rebuild_audio_graph()
+    assert sound_manager.listener is new_listener
+    assert sound_manager.sound_pool is new_sound_pool
+    assert sound_manager.player_pool is new_player_pool
+    assert sound_manager.music_player is new_music_player
 
 
 def test_take_recovered_player_returns_and_consumes_mapping(
@@ -2117,11 +2146,11 @@ def test_sound_position_defaults_match_source_mode(
 def test_module_play_sound_passes_listener_relative_option(
     mocker: MockerFixture,
 ) -> None:
-    call = mocker.patch.object(sound_manager, "_call_default_manager")
+    manager = mocker.patch.object(sound_manager, "_default_manager")
 
     sound_manager.play_sound("a.wav", source_relative=True)
 
-    assert call.call_args.kwargs["source_relative"] is True
+    assert manager.play_sound.call_args.kwargs["source_relative"] is True
 
 
 def test_paused_audio_resumes_replacement_after_recovery(
@@ -2230,12 +2259,11 @@ def test_rebind_players_does_not_adopt_directly_created_players(
 def test_module_batch_updates_delegates_to_default_manager(
     mocker: MockerFixture,
 ) -> None:
-    call = mocker.patch.object(
-        sound_manager, "_call_default_manager", return_value="ctx"
-    )
+    manager = mocker.patch.object(sound_manager, "_default_manager")
 
-    assert sound_manager.batch_updates() == "ctx"
-    call.assert_called_once_with("batch_updates")
+    result = sound_manager.batch_updates()
+
+    assert result is manager.batch_updates.return_value
 
 
 def test_collect_rebindable_players_includes_directly_created_players(
@@ -2305,13 +2333,12 @@ def test_ensure_output_device_watch_without_status_callback(
 def test_module_ensure_output_device_watch_delegates(
     mocker: MockerFixture,
 ) -> None:
-    call = mocker.patch.object(
-        sound_manager, "_call_default_manager", return_value=True
-    )
+    manager = mocker.patch.object(sound_manager, "_default_manager")
+    manager.ensure_output_device_watch.return_value = True
 
     assert sound_manager.ensure_output_device_watch() is True
-    call.assert_called_once_with(
-        "ensure_output_device_watch", status_callback=None
+    manager.ensure_output_device_watch.assert_called_once_with(
+        status_callback=None
     )
 
 
@@ -2446,13 +2473,11 @@ def test_module_set_debug_callback_delegates_to_default_manager(
     mocker: MockerFixture,
 ) -> None:
     callback = mocker.MagicMock()
-    call_default = mocker.patch(
-        "sonartk.sound.sound_manager._call_default_manager"
-    )
+    manager = mocker.patch.object(sound_manager, "_default_manager")
 
     sound_manager.set_debug_callback(callback)
 
-    call_default.assert_called_once_with("set_debug_callback", callback)
+    manager.set_debug_callback.assert_called_once_with(callback)
 
 
 def test_module_recovery_wrappers_delegate_to_default_manager(
@@ -2931,8 +2956,6 @@ def test_play_sound_skips_trigger_when_same_sound_already_playing(
 def _play_positioned(
     mocker: MockerFixture, sound: Any, position: Any = (1, 2, 3)
 ) -> None:
-    mocker.patch.object(sound_manager, "sound_pool", mocker.MagicMock())
-    mocker.patch.object(sound_manager, "player_pool", mocker.MagicMock())
     player = mocker.MagicMock()
     player.queue = []
     sound_manager.play_sound(sound=sound, player=player, position=position)
@@ -2943,7 +2966,7 @@ def test_stereo_positional_sound_logs_one_warning(
 ) -> None:
     """Stereo buffers cannot pan, so a positioned one is reported once."""
     mocker.patch.object(
-        sound_manager._default_manager, "_stereo_position_warnings", set()
+        sound_manager.get_manager(), "_stereo_position_warnings", set()
     )
     sound = mocker.MagicMock(channels=2)
     sound.name = "boat.wav"
@@ -2961,7 +2984,7 @@ def test_mono_positional_sound_does_not_warn(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
     mocker.patch.object(
-        sound_manager._default_manager, "_stereo_position_warnings", set()
+        sound_manager.get_manager(), "_stereo_position_warnings", set()
     )
     with caplog.at_level("WARNING"):
         _play_positioned(mocker, mocker.MagicMock(channels=1))
@@ -2972,7 +2995,7 @@ def test_stereo_sound_without_position_does_not_warn(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
     mocker.patch.object(
-        sound_manager._default_manager, "_stereo_position_warnings", set()
+        sound_manager.get_manager(), "_stereo_position_warnings", set()
     )
     with caplog.at_level("WARNING"):
         _play_positioned(mocker, mocker.MagicMock(channels=2), position=None)
@@ -3066,8 +3089,91 @@ def test_set_defer_updates_changes_the_default_manager(
 ) -> None:
     manager = mocker.Mock()
     mocker.patch.object(sound_manager, "_default_manager", manager)
-    mocker.patch.object(sound_manager, "_sync_default_manager_from_module")
 
     sound_manager.set_defer_updates(True)
 
     assert manager.defer_updates is True
+
+
+def test_queries_and_teardown_do_not_open_the_device(
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch.object(sound_manager, "_default_manager", None)
+    factory = mocker.patch.object(sound_manager, "SoundManager")
+    player = mocker.Mock()
+
+    sound_manager.pause_music()
+    sound_manager.resume_music()
+    sound_manager.stop_music()
+    sound_manager.stop_output_device_watch()
+    sound_manager.unregister_audio_recovery_callback(mocker.Mock())
+    sound_manager.release_player(player)
+    assert sound_manager.take_recovered_player(player) is None
+    assert sound_manager.resolve_recovered_player(player) is player
+    sound_manager.cleanup()
+
+    factory.assert_not_called()
+
+
+def test_device_opens_on_first_use_and_again_after_cleanup(
+    mocker: MockerFixture,
+) -> None:
+    from sonartk.sound.openal_lite import openal
+
+    mocker.patch.object(sound_manager, "_default_manager", None)
+    first, second = mocker.Mock(), mocker.Mock()
+    factory = mocker.patch.object(
+        sound_manager, "SoundManager", side_effect=[first, second]
+    )
+    player = mocker.Mock()
+    mocker.patch.object(openal.Player, "_live_players", {player})
+
+    assert sound_manager.listener is first.listener
+    assert sound_manager.get_manager() is first
+    sound_manager.cleanup()
+
+    first.cleanup.assert_called_once_with()
+    assert player.source.value == 0
+    assert not openal.Player._live_players
+    assert sound_manager.get_manager() is second
+    assert factory.call_count == 2
+
+
+def test_cleanup_cancels_pending_completion_callbacks(
+    mocker: MockerFixture,
+) -> None:
+    manager = SoundManager(
+        listener=mocker.Mock(),
+        sound_pool=mocker.Mock(),
+        player_pool=mocker.Mock(),
+        music_player=mocker.Mock(),
+    )
+    schedule = mocker.patch(
+        "sonartk.sound.sound_manager.pyglet.clock.schedule_interval"
+    )
+    unschedule = mocker.patch(
+        "sonartk.sound.sound_manager.pyglet.clock.unschedule"
+    )
+    manager._schedule_on_complete(mocker.Mock(), mocker.Mock(), 0.01)
+
+    manager.cleanup()
+
+    unschedule.assert_called_once_with(schedule.call_args.args[0])
+
+
+def test_creating_an_openal_object_opens_the_device_when_needed(
+    mocker: MockerFixture,
+) -> None:
+    from sonartk.sound.openal_lite import openal
+
+    mocker.patch.object(openal, "al")
+    context = mocker.patch.object(openal.alc, "alcGetCurrentContext")
+    open_device = mocker.patch.object(sound_manager, "open_device")
+
+    context.return_value = None
+    openal.Player().delete()
+    open_device.assert_called_once_with()
+
+    context.return_value = object()
+    openal.Player().delete()
+    open_device.assert_called_once_with()

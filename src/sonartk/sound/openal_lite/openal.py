@@ -44,6 +44,7 @@ Generated with:
 
 import ctypes
 from ctypes import *
+import functools
 import wave
 import os
 import weakref
@@ -5462,3 +5463,43 @@ class BandpassFilter(object):
     gain = property(_get_gain, _set_gain, doc="""get/set gain""")
     gainlf = property(_get_gainlf, _set_gainlf, doc="""get/set gainlf""")
     gainhf = property(_get_gainhf, _set_gainhf, doc="""get/set gainhf""")
+
+
+def _needs_device(cls):
+    """Open the shared audio device before creating an OpenAL object."""
+    original_init = cls.__init__
+
+    @functools.wraps(original_init)
+    def __init__(self, *args, **kwargs):
+        if not alc.alcGetCurrentContext():
+            from sonartk.sound import sound_manager
+
+            sound_manager.open_device()
+        original_init(self, *args, **kwargs)
+
+    cls.__init__ = __init__
+
+
+for _cls in (
+    EFXslot,
+    LoadSound,
+    BufferSound,
+    Player,
+    Reverb,
+    EAXreverb,
+    Chorus,
+    Distortion,
+    Echo,
+    Flanger,
+    FrequencyShifter,
+    VocalMorpher,
+    PitchShifter,
+    RingModulator,
+    Autowah,
+    Compressor,
+    Equalizer,
+    LowpassFilter,
+    HighpassFilter,
+    BandpassFilter,
+):
+    _needs_device(_cls)

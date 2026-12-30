@@ -6,6 +6,7 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from weakref import WeakKeyDictionary
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     Iterable,
@@ -87,6 +88,7 @@ class SoundManager:
         self.music_player: Player = music_player or Player()
         self._channel_volumes: dict[str, float] = dict(DEFAULT_CHANNEL_VOLUMES)
         self._music_fade_callback: Optional[Callable[[float], None]] = None
+        self._completion_polls: set[Callable[[float], None]] = set()
         self._music_seek_restore_callback: Optional[
             Callable[[float], None]
         ] = None
@@ -877,17 +879,6 @@ class SoundManager:
             self._last_known_output_inventory_signature = (
                 self._safe_output_device_inventory_signature()
             )
-
-            # Keep module-level globals aligned so wrapper-level sync does not
-            # restore stale pre-recovery resources.
-            global listener
-            global sound_pool
-            global player_pool
-            global music_player
-            listener = self.listener
-            sound_pool = self.sound_pool
-            player_pool = self.player_pool
-            music_player = self.music_player
             return True
         except Exception as exc:
             self._debug(f"Audio graph rebuild failed: {exc}")
@@ -1248,8 +1239,10 @@ class SoundManager:
                 return
 
             pyglet.clock.unschedule(poll)
+            self._completion_polls.discard(poll)
             callback(current)
 
+        self._completion_polls.add(poll)
         pyglet.clock.schedule_interval(poll, poll_interval_seconds)
 
     def get_channel_volume(self, channel: str) -> float:
@@ -1376,6 +1369,9 @@ class SoundManager:
         if self._music_fade_callback is not None:
             pyglet.clock.unschedule(self._music_fade_callback)
             self._music_fade_callback = None
+        for poll in self._completion_polls:
+            pyglet.clock.unschedule(poll)
+        self._completion_polls.clear()
         self._music_stall_elapsed_seconds = 0.0
         self._last_music_byte_offset = None
         self._player_channels_by_id.clear()
@@ -1389,27 +1385,40 @@ class SoundManager:
         self._released_listener = self.listener
 
 
-_default_manager = SoundManager()
-
-# Backward-compatible module-level shared resources.
-listener: Listener = _default_manager.listener
-sound_pool: SoundPool = _default_manager.sound_pool
-player_pool: PlayerPool = _default_manager.player_pool
-music_player: Player = _default_manager.music_player
+_default_manager: Optional[SoundManager] = None
+_opening_device: bool = False
 
 
-def _sync_default_manager_from_module() -> None:
-    """Keep the default manager aligned with module-level globals."""
-    _default_manager.listener = listener
-    _default_manager.sound_pool = sound_pool
-    _default_manager.player_pool = player_pool
-    _default_manager.music_player = music_player
+def get_manager() -> SoundManager:
+    """Return the shared manager, opening the audio device on first use."""
+    global _default_manager, _opening_device
+    if _default_manager is None:
+        _opening_device = True
+        try:
+            _default_manager = SoundManager()
+        finally:
+            _opening_device = False
+    return _default_manager
 
 
-def _call_default_manager(method_name: str, *args: Any, **kwargs: Any) -> Any:
-    _sync_default_manager_from_module()
-    method = cast(Callable[..., Any], getattr(_default_manager, method_name))
-    return method(*args, **kwargs)
+def open_device() -> None:
+    """Open the shared audio device now instead of on first use."""
+    # The manager's own players are created while it is still being built.
+    if not _opening_device:
+        get_manager()
+
+
+if TYPE_CHECKING:
+    listener: Listener
+    sound_pool: SoundPool
+    player_pool: PlayerPool
+    music_player: Player
+else:
+
+    def __getattr__(name: str) -> Any:
+        if name in ("listener", "sound_pool", "player_pool", "music_player"):
+            return getattr(get_manager(), name)
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def play_music(
@@ -1420,8 +1429,7 @@ def play_music(
     fade_step_seconds: float = 0.05,
 ) -> None:
     """Load and play background music."""
-    _call_default_manager(
-        "play_music",
+    get_manager().play_music(
         path,
         loop=loop,
         volume=volume,
@@ -1432,17 +1440,20 @@ def play_music(
 
 def pause_music() -> None:
     """Pause the currently playing music track."""
-    _call_default_manager("pause_music")
+    if _default_manager is not None:
+        _default_manager.pause_music()
 
 
 def resume_music() -> None:
     """Resume playback of the paused music track."""
-    _call_default_manager("resume_music")
+    if _default_manager is not None:
+        _default_manager.resume_music()
 
 
 def stop_music() -> None:
     """Stop playback of the current music track."""
-    _call_default_manager("stop_music")
+    if _default_manager is not None:
+        _default_manager.stop_music()
 
 
 def play_sound(
@@ -1464,57 +1475,44 @@ def play_sound(
     source_relative: Optional[bool] = None,
 ) -> Player:
     """Play a sound effect."""
-    return cast(
-        Player,
-        _call_default_manager(
-            "play_sound",
-            sound=sound,
-            player=player,
-            position=position,
-            volume=volume,
-            channel=channel,
-            rolloff=rolloff,
-            loop=loop,
-            effects=effects,
-            filters=filters,
-            wait_until_finished=wait_until_finished,
-            poll_interval_seconds=poll_interval_seconds,
-            on_complete=on_complete,
-            completion_poll_interval_seconds=completion_poll_interval_seconds,
-            retrigger_if_same=retrigger_if_same,
-            pitch=pitch,
-            source_relative=source_relative,
-        ),
+    return get_manager().play_sound(
+        sound=sound,
+        player=player,
+        position=position,
+        volume=volume,
+        channel=channel,
+        rolloff=rolloff,
+        loop=loop,
+        effects=effects,
+        filters=filters,
+        wait_until_finished=wait_until_finished,
+        poll_interval_seconds=poll_interval_seconds,
+        on_complete=on_complete,
+        completion_poll_interval_seconds=completion_poll_interval_seconds,
+        retrigger_if_same=retrigger_if_same,
+        pitch=pitch,
+        source_relative=source_relative,
     )
 
 
 def set_defer_updates(enabled: bool) -> None:
     """Turn deferred batching of listener and source changes on or off."""
-    _sync_default_manager_from_module()
-    _default_manager.defer_updates = enabled
+    get_manager().defer_updates = enabled
 
 
 def batch_updates() -> AbstractContextManager[None]:
     """Apply listener and source changes made inside as one update."""
-    return cast(
-        AbstractContextManager[None], _call_default_manager("batch_updates")
-    )
+    return get_manager().batch_updates()
 
 
 def preload_sounds(paths: Iterable[str]) -> dict[str, LoadSound | BufferSound]:
     """Preload multiple sounds into the shared module-level sound pool."""
-    return cast(
-        dict[str, LoadSound | BufferSound],
-        _call_default_manager("preload_sounds", paths),
-    )
+    return get_manager().preload_sounds(paths)
 
 
 def allocate_players_by_role(role_names: Iterable[str]) -> dict[str, Player]:
     """Allocate named players from the shared module-level player pool."""
-    return cast(
-        dict[str, Player],
-        _call_default_manager("allocate_players_by_role", role_names),
-    )
+    return get_manager().allocate_players_by_role(role_names)
 
 
 def clamp_volume(value: float) -> float:
@@ -1524,15 +1522,12 @@ def clamp_volume(value: float) -> float:
 
 def get_channel_volume(channel: str) -> float:
     """Return the active volume for a named channel."""
-    return cast(float, _call_default_manager("get_channel_volume", channel))
+    return get_manager().get_channel_volume(channel)
 
 
 def set_channel_volume(channel: str, volume: float) -> float:
     """Set a named channel volume and return the clamped result."""
-    return cast(
-        float,
-        _call_default_manager("set_channel_volume", channel, volume),
-    )
+    return get_manager().set_channel_volume(channel, volume)
 
 
 def set_music_volume(
@@ -1541,14 +1536,10 @@ def set_music_volume(
     fade_step_seconds: float = 0.05,
 ) -> float:
     """Set music volume and optionally fade currently playing music."""
-    return cast(
-        float,
-        _call_default_manager(
-            "set_music_volume",
-            volume,
-            fade_seconds=fade_seconds,
-            fade_step_seconds=fade_step_seconds,
-        ),
+    return get_manager().set_music_volume(
+        volume,
+        fade_seconds=fade_seconds,
+        fade_step_seconds=fade_step_seconds,
     )
 
 
@@ -1557,15 +1548,12 @@ def set_sfx_volume(
     players: Optional[list[Player]] = None,
 ) -> float:
     """Set sfx volume and optionally apply it to supplied players."""
-    return cast(
-        float,
-        _call_default_manager("set_sfx_volume", volume, players=players),
-    )
+    return get_manager().set_sfx_volume(volume, players=players)
 
 
 def apply_sfx_volume(player: Player, base_volume: float = 1.0) -> None:
     """Apply effective sfx volume to a player."""
-    _call_default_manager("apply_sfx_volume", player, base_volume=base_volume)
+    get_manager().apply_sfx_volume(player, base_volume=base_volume)
 
 
 def apply_channel_volume(
@@ -1574,20 +1562,26 @@ def apply_channel_volume(
     base_volume: float = 1.0,
 ) -> float:
     """Set a player's volume to ``base_volume`` scaled by its channel."""
-    return cast(
-        float,
-        _call_default_manager(
-            "apply_channel_volume", player, channel, base_volume
-        ),
-    )
+    return get_manager().apply_channel_volume(player, channel, base_volume)
 
 
 def cleanup() -> None:
-    """Release all shared audio resources managed by the sound subsystem.
+    """Shut down shared audio and close the device.
 
-    This also runs automatically when the interpreter exits.
+    The next use of audio opens it again with default settings. Every
+    ``Player`` and sound created before the shutdown is invalid; create new
+    ones. This also runs automatically when the interpreter exits.
     """
-    _call_default_manager("cleanup")
+    global _default_manager
+    if _default_manager is None:
+        return
+    players = list(Player._live_players)
+    _default_manager.cleanup()
+    # Source ids are reused by the next context, so detach the old handles.
+    for player in players:
+        player.source = al.ALuint(0)
+        Player._live_players.discard(player)
+    _default_manager = None
 
 
 # OpenAL Soft aborts the process if its device is still open when unloaded.
@@ -1596,12 +1590,13 @@ atexit.register(cleanup)
 
 def register_audio_recovery_callback(callback: Callable[[], None]) -> None:
     """Register callback invoked after successful automatic audio recovery."""
-    _call_default_manager("register_recovery_callback", callback)
+    get_manager().register_recovery_callback(callback)
 
 
 def unregister_audio_recovery_callback(callback: Callable[[], None]) -> None:
     """Unregister a callback used for automatic audio recovery notifications."""
-    _call_default_manager("unregister_recovery_callback", callback)
+    if _default_manager is not None:
+        _default_manager.unregister_recovery_callback(callback)
 
 
 def start_output_device_watch(
@@ -1613,8 +1608,7 @@ def start_output_device_watch(
     status_delay_seconds: float = 5.0,
 ) -> None:
     """Start automatic output-device disruption detection and recovery."""
-    _call_default_manager(
-        "start_output_device_watch",
+    get_manager().start_output_device_watch(
         poll_interval_seconds=poll_interval_seconds,
         follow_default_output=follow_default_output,
         recovery_retry_count=recovery_retry_count,
@@ -1627,41 +1621,39 @@ def ensure_output_device_watch(
     *, status_callback: Optional[Callable[[str], None]] = None
 ) -> bool:
     """Start output-device monitoring with defaults unless already running."""
-    return cast(
-        bool,
-        _call_default_manager(
-            "ensure_output_device_watch", status_callback=status_callback
-        ),
+    return get_manager().ensure_output_device_watch(
+        status_callback=status_callback
     )
 
 
 def stop_output_device_watch() -> None:
     """Stop automatic output-device disruption detection and recovery."""
-    _call_default_manager("stop_output_device_watch")
+    if _default_manager is not None:
+        _default_manager.stop_output_device_watch()
 
 
 def take_recovered_player(previous_player: Player) -> Optional[Player]:
     """Return recovered replacement for a previous player after device recovery."""
-    return cast(
-        Optional[Player],
-        _call_default_manager("take_recovered_player", previous_player),
-    )
+    if _default_manager is None:
+        return None
+    return _default_manager.take_recovered_player(previous_player)
 
 
 def resolve_recovered_player(player: Player) -> Player:
     """Find a player's latest recovery replacement without consuming it."""
-    return cast(
-        Player, _call_default_manager("resolve_recovered_player", player)
-    )
+    if _default_manager is None:
+        return player
+    return _default_manager.resolve_recovered_player(player)
 
 
 def release_player(player: Player) -> None:
     """Release an owned player or return it to the shared player pool."""
-    _call_default_manager("release_player", player)
+    if _default_manager is not None:
+        _default_manager.release_player(player)
 
 
 def set_debug_callback(
     callback: Optional[Callable[[str], None]],
 ) -> None:
     """Set optional debug sink for non-fatal audio/recovery diagnostics."""
-    _call_default_manager("set_debug_callback", callback)
+    get_manager().set_debug_callback(callback)

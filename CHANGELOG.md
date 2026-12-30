@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5] - 2026-12-29
+
+### Changed
+
+* **Breaking: audio opens on first use**: importing `sonartk.sound.sound_manager` no longer opens the audio device. It opens when a sound function, `sound_manager.listener`/`sound_pool`/`player_pool`/`music_player`, or an OpenAL object such as `Player()` is first used.
+* **Breaking: shared audio objects are read-only accessors**: assigning `sound_manager.listener`, `sound_pool`, `player_pool` or `music_player` no longer changes what the sound functions use.
+* **Breaking: restartable cleanup**: `cleanup()` closes the device and the next use opens a new one. Players, sounds and effects made earlier are invalid, pending `on_complete` callbacks are dropped, and volumes, recovery callbacks and the device watch start fresh.
+
+### Added
+
+* `sound_manager.get_manager()` returns the shared `SoundManager`, and `open_device()` opens audio ahead of first use, for example during a loading screen.
+
+### Fixed
+
+* The example game's positional sounds are now mono, so they pan with their map position.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

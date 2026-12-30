@@ -1,6 +1,10 @@
 Audio Attributions
 All sounds and music for this sample game are from freesound.org
 
+coin.wav, monster.wav, monster_block.wav, mud.wav, pickup.wav, reward.wav,
+river.wav and sword.wav were converted from stereo to mono so they can be
+positioned in the game.
+
 
 audio/music/music.wav
 New Planet Explorer by SergeQuadrado -- https://freesound.org/s/670096/ -- License: Attribution NonCommercial 4.0

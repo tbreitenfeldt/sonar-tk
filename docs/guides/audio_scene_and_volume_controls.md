@@ -2,6 +2,14 @@
 
 This guide shows a reusable intro/cutscene flow and runtime volume controls using the orchestration and sound APIs.
 
+## Audio Device Lifecycle
+
+The audio device opens the first time audio is used, not on import. Call
+`sound_manager.open_device()` to pay that cost at a time you choose, such as
+during a loading screen. `sound_manager.cleanup()` runs automatically at exit;
+if you call it yourself, the next use opens a new device, and players, sounds
+and effects created earlier must be created again.
+
 ## Terrain Audio Profiles And Validation
 
 Use `TerrainAudioProfile` to keep tile passability, movement audio, and

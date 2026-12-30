@@ -155,6 +155,7 @@ class SideCue:
             )
         self._heard: set[str] = set()
         self._stopped = False
+        self._released = False
 
     @property
     def players(self) -> tuple[Player, ...]:
@@ -253,6 +254,15 @@ class SideCue:
             if self._listener_space is not None:
                 player.source_relative = False
 
+    def release(self) -> None:
+        """Stop the cue and release its owned players."""
+        if self._released:
+            return
+        self.stop()
+        for player in self.players:
+            sound_manager.release_player(player)
+        self._released = True
+
 
 def attach_side_cue(session: MapPlaySession, cue: SideCue) -> SideCue:
     """Make the session update ``cue`` as the player moves, and stop it.
@@ -266,5 +276,6 @@ def attach_side_cue(session: MapPlaySession, cue: SideCue) -> SideCue:
     session.add_move_listener(on_move_success)
     session.add_stop_audio_listener(cue.stop)
     session.register_players(lambda: cue.players)
+    session.add_release_listener(cue.release)
     cue.update(session.grid.current_coordinates)
     return cue

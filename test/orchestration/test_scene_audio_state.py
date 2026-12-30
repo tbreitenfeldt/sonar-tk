@@ -146,6 +146,24 @@ def test_scene_audio_state_exit_pops_handlers() -> None:
     assert window.popped_count == 1
 
 
+def test_scene_audio_state_exit_stops_scene_player(
+    mocker: MockerFixture,
+) -> None:
+    window = _FakeWindow()
+    player = mocker.MagicMock()
+    state = SceneAudioState(
+        window=window,  # type: ignore[arg-type]
+        scene_sound="intro.wav",
+        scene_player=player,
+        next_state_key="main",
+        sound_service=_FakeSoundService(),
+    )
+    state.setup(lambda *_: None)
+
+    assert state.exit() is True
+    player.stop.assert_called_once()
+
+
 def test_scene_audio_state_continue_without_stop_flag(
     mocker: MockerFixture,
 ) -> None:
@@ -165,6 +183,28 @@ def test_scene_audio_state_continue_without_stop_flag(
     state.setup(change_state)
 
     assert state.continue_to_next_state() is True
+    player.stop.assert_not_called()
+
+
+def test_scene_audio_state_continue_without_stop_survives_exit(
+    mocker: MockerFixture,
+) -> None:
+    window = _FakeWindow()
+    player = mocker.MagicMock()
+    change_state = mocker.MagicMock()
+    state = SceneAudioState(
+        window=window,  # type: ignore[arg-type]
+        scene_sound="intro.wav",
+        scene_player=player,
+        next_state_key="main",
+        stop_sound_on_continue=False,
+        sound_service=_FakeSoundService(),
+    )
+    state.setup(change_state)
+
+    state.continue_to_next_state()
+    state.exit()
+
     player.stop.assert_not_called()
 
 

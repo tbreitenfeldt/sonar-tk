@@ -381,12 +381,6 @@ class Window(UIComponent, EventDispatcher):
         self.pyglet_window.close()
         del self.pyglet_window
 
-        if "sonartk.sound.sound_manager" in sys.modules:
-            sound_manager = sys.modules["sonartk.sound.sound_manager"]
-            cleanup = getattr(sound_manager, "cleanup", None)
-            if callable(cleanup):
-                cleanup()
-
         return True
 
     def activate_current_state(self, *args: Any, **kwargs: Any) -> None:

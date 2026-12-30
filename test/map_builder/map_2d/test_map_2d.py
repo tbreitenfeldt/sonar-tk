@@ -70,6 +70,24 @@ def test_register_character_replaces_when_policy_allows() -> None:
     assert map2d.character_index[(1, 1)] is replacement
 
 
+def test_displaced_character_is_unregistered_and_can_be_removed_safely() -> (
+    None
+):
+    hero = Character("hero", (1, 1), Direction.UP)
+    map2d = Map2d(
+        "world",
+        hero,
+        character_collision_policy="replace",
+    )
+    replacement = Character("replacement", (1, 1), Direction.LEFT)
+
+    displaced = map2d.register_character(replacement)
+
+    assert displaced is hero
+    map2d.remove_character(hero)
+    assert map2d.character_index[(1, 1)] is replacement
+
+
 def test_move_character_uses_registered_entity_coordinates() -> None:
     map2d = make_map()
     ally = Character("ally", (0, 0), Direction.RIGHT)
@@ -804,6 +822,18 @@ def test_find_path_result_cache_hit_and_invalidation() -> None:
 
     third = map2d.queries.find_path_result((0, 0), (2, 0), state=state)
     assert third.from_cache is False
+
+
+def test_tile_mutation_invalidates_cached_path_result() -> None:
+    map2d = make_map()
+    state = PathfindingState(enable_result_cache=True)
+
+    first = map2d.queries.find_path_result((0, 0), (2, 0), state=state)
+    map2d.set_tile((1, 0), MapTile("wall", is_passable=False))
+    second = map2d.queries.find_path_result((0, 0), (2, 0), state=state)
+
+    assert first.from_cache is False
+    assert second.from_cache is False
 
 
 def test_find_path_tie_breaker_modes_return_valid_paths() -> None:

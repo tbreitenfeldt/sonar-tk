@@ -300,6 +300,15 @@ def test_trim_old_history() -> None:
     assert speech_manager._speech_history[0] == message3
 
 
+def test_trim_old_history_rejects_negative_count() -> None:
+    speech_manager._speech_history = ["test1", "test2"]
+
+    with pytest.raises(ValueError, match="cannot be negative"):
+        speech_manager.trim_old_history(message_count=-1)
+
+    assert speech_manager._speech_history == ["test1", "test2"]
+
+
 def test_trim_old_history_where_no_history() -> None:
     assert (len(speech_manager._speech_history)) == 0
     speech_manager.trim_old_history(message_count=4)

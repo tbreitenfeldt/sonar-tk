@@ -532,7 +532,9 @@ def test_an_exit_with_a_sound_plays_it_once_when_taken(
 
     _step(controller, Direction.RIGHT)
 
-    play.play_sound.assert_called_once_with("door.wav")
+    play.play_sound.assert_called_once_with(
+        "door.wav", on_complete=play.release_player
+    )
     assert controller.switcher.current_key == "cabin"
 
 
@@ -710,7 +712,7 @@ def test_passage_beacon_and_every_tile_follow_the_exit(
     assert controller.switcher.current_key == "cabin"
     assert controller.session is not None
     assert controller.session.grid.current_coordinates == (2, 2)
-    played.assert_any_call("door.wav")
+    played.assert_any_call("door.wav", on_complete=mocker.ANY)
 
 
 def test_returning_to_a_map_does_not_collide_with_released_states() -> None:

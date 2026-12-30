@@ -1296,6 +1296,7 @@ class Map2dQueries:
         if state is None or not state.enable_result_cache:
             return None
         return (
+            getattr(self.map2d, "mutation_revision", self._cache_epoch),
             self._cache_epoch,
             state.cache_namespace,
             state.map_state_token,

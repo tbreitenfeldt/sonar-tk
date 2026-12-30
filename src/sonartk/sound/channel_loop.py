@@ -30,6 +30,9 @@ class ChannelLoop:
     so changing the channel volume while it plays rescales it correctly
     instead of overwriting the gain. The loop is relative to the listener, so
     walking never changes its distance or gain.
+
+    A custom sound service can provide ``release_player`` and
+    ``resolve_recovered_player`` to recycle and recover its players.
     """
 
     def __init__(
@@ -63,11 +66,24 @@ class ChannelLoop:
 
     def stop(self) -> None:
         """Stop and release the current loop, if any."""
-        if self.player is not None:
-            self.player.stop()
-            self.player.remove()
+        player = self._current_player()
+        if player is not None:
+            release = getattr(self.sound_service, "release_player", None)
+            if callable(release):
+                release(player)
+            else:
+                player.stop()
+                player.remove()
             self.player = None
         self.gain = 1.0
+
+    def _current_player(self) -> Optional[Player]:
+        player = self.player
+        resolve = getattr(self.sound_service, "resolve_recovered_player", None)
+        if player is not None and callable(resolve):
+            player = resolve(player)
+            self.player = player
+        return player
 
     def set_volume(self, volume: float) -> float:
         """Set the channel volume and rescale the loop already playing.
@@ -75,8 +91,9 @@ class ChannelLoop:
         Returns the clamped channel volume.
         """
         clamped = self.sound_service.set_channel_volume(self.channel, volume)
-        if self.player is not None:
+        player = self._current_player()
+        if player is not None:
             self.sound_service.apply_channel_volume(
-                self.player, self.channel, self.gain
+                player, self.channel, self.gain
             )
         return clamped

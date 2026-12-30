@@ -1,3 +1,4 @@
+import atexit
 import ctypes
 import logging
 import time
@@ -221,6 +222,32 @@ class SoundManager:
         while player in self._recovered_player_links:
             player = self._recovered_player_links[player]
         return player
+
+    def release_player(self, player: Player) -> None:
+        """Release an exclusively owned player, returning pooled players.
+
+        Do not use the player again after releasing it.
+        """
+        current = self.resolve_recovered_player(player)
+        aliases = [
+            previous
+            for previous in self._recovered_player_links
+            if self.resolve_recovered_player(previous) is current
+        ]
+        if any(active is current for active in self._iter_active_players()):
+            self.player_pool.unload_player(current)
+        else:
+            current.delete()
+        for previous in aliases:
+            del self._recovered_player_links[previous]
+            self._player_channels_by_id.pop(id(previous), None)
+        self._player_channels_by_id.pop(id(current), None)
+        alias_ids = {id(previous) for previous in aliases}
+        for old_id, replacement in list(
+            self._last_recovered_player_map.items()
+        ):
+            if replacement is current or old_id in alias_ids:
+                del self._last_recovered_player_map[old_id]
 
     def _iter_active_players(self) -> tuple[Player, ...]:
         active_players = getattr(self.player_pool, "_active_players", None)
@@ -1078,7 +1105,8 @@ class SoundManager:
         Avoid this on the UI thread to prevent freezing input.
 
         If on_complete is provided, completion is detected non-blockingly via
-        pyglet clock polling and callback invocation when playback stops.
+        pyglet clock polling and callback invocation when playback ends or
+        is stopped. Paused playback does not count as completion.
         """
         if effects is None:
             effects = []
@@ -1090,7 +1118,11 @@ class SoundManager:
             raise ValueError("completion_poll_interval_seconds must be > 0")
 
         requested_sound = sound
-        requested_player = player
+        requested_player = (
+            self.resolve_recovered_player(player)
+            if player is not None
+            else None
+        )
         active_player: Optional[Player] = None
 
         for attempt in range(2):
@@ -1101,18 +1133,19 @@ class SoundManager:
                 active_sound = self.sound_pool.load(active_sound)
             if active_player is None:
                 active_player = self.player_pool.get_player()
+            relative = (
+                source_relative
+                if source_relative is not None
+                else active_player.source_relative is True
+            )
             if position is None:
-                relative = (
-                    source_relative
-                    if source_relative is not None
-                    else active_player.source_relative is True
-                )
                 active_position = (
                     (0, 0, 0) if relative else self.listener.position
                 )
             else:
                 active_position = position
-                self._warn_if_stereo_positioned(active_sound)
+                if not (relative and position == (0, 0, 0)):
+                    self._warn_if_stereo_positioned(active_sound)
 
             queue_was_replaced = False
             if active_sound not in active_player.queue:
@@ -1207,14 +1240,15 @@ class SoundManager:
         callback: Callable[[Player], None],
         poll_interval_seconds: float,
     ) -> None:
-        """Run callback once when the provided player is no longer playing."""
+        """Run callback once playback ends, waiting through pauses."""
 
         def poll(_: float) -> None:
-            if player.playing():
+            current = self.resolve_recovered_player(player)
+            if current.playing() or current.paused() is True:
                 return
 
             pyglet.clock.unschedule(poll)
-            callback(player)
+            callback(current)
 
         pyglet.clock.schedule_interval(poll, poll_interval_seconds)
 
@@ -1334,6 +1368,9 @@ class SoundManager:
 
     def cleanup(self) -> None:
         """Release all shared audio resources managed by the sound subsystem."""
+        # The exit hook may follow an explicit cleanup by the application.
+        if getattr(self, "_released_listener", None) is self.listener:
+            return
         self.stop_output_device_watch()
         self._cancel_music_seek_restore()
         if self._music_fade_callback is not None:
@@ -1346,8 +1383,10 @@ class SoundManager:
         self._recovered_player_links.clear()
         self.sound_pool.destroy()
         self.player_pool.destroy()
-        self.listener.delete()
+        # Sources must be deleted while their context still exists.
         self.music_player.delete()
+        self.listener.delete()
+        self._released_listener = self.listener
 
 
 _default_manager = SoundManager()
@@ -1544,8 +1583,15 @@ def apply_channel_volume(
 
 
 def cleanup() -> None:
-    """Release all shared audio resources managed by the sound subsystem."""
+    """Release all shared audio resources managed by the sound subsystem.
+
+    This also runs automatically when the interpreter exits.
+    """
     _call_default_manager("cleanup")
+
+
+# OpenAL Soft aborts the process if its device is still open when unloaded.
+atexit.register(cleanup)
 
 
 def register_audio_recovery_callback(callback: Callable[[], None]) -> None:
@@ -1607,6 +1653,11 @@ def resolve_recovered_player(player: Player) -> Player:
     return cast(
         Player, _call_default_manager("resolve_recovered_player", player)
     )
+
+
+def release_player(player: Player) -> None:
+    """Release an owned player or return it to the shared player pool."""
+    _call_default_manager("release_player", player)
 
 
 def set_debug_callback(

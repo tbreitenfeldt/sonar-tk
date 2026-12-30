@@ -101,6 +101,8 @@ class ProximityAudioController:
     ) -> None:
         self.emitters = dict(emitters)
         self.players = dict(players)
+        self._owned_players: dict[str, Player] = {}
+        self._released = False
         self.position_resolver = position_resolver
         self.sound_service = sound_service or cast(
             _SoundServiceLike, sound_manager
@@ -126,7 +128,7 @@ class ProximityAudioController:
         resolve_player: Optional[Callable[[Player], Player]] = None,
     ) -> ProximityAudioController:
         """Build a controller that creates one player per emitter."""
-        return cls(
+        controller = cls(
             emitters=emitters,
             players={key: Player() for key in emitters},
             position_resolver=position_resolver,
@@ -135,6 +137,8 @@ class ProximityAudioController:
             listener_position=listener_position,
             resolve_player=resolve_player,
         )
+        controller._owned_players.update(controller.players)
+        return controller
 
     @staticmethod
     def effective_volume(
@@ -165,6 +169,8 @@ class ProximityAudioController:
         is_active: bool,
     ) -> bool:
         """Update one emitter and return whether it remains audible."""
+        if self._released:
+            raise RuntimeError("Cannot update a released controller")
         emitter = self.emitters[emitter_key]
         player = self._current_player(emitter_key)
 
@@ -248,25 +254,55 @@ class ProximityAudioController:
         *,
         player: Optional[Player] = None,
     ) -> None:
-        """Register an emitter without starting its sound."""
+        """Register an emitter; a caller-supplied player remains borrowed."""
+        if self._released:
+            raise RuntimeError("Cannot add emitters to a released controller")
         if key in self.emitters or key in self.players:
             raise ValueError(f"Emitter already registered: {key}")
+        owned = player is None
         player = player if player is not None else Player()
         self.emitters[key] = emitter
         self.players[key] = player
+        if owned:
+            self._owned_players[key] = player
 
     def remove(self, key: str) -> ProximityAudioEmitter:
         """Stop and remove an emitter and return its configuration."""
         emitter = self.emitters[key]
-        self._release(key, self._current_player(key))
+        player = self._current_player(key)
+        self._release(key, player)
+        if key in self._owned_players:
+            self._release_owned_player(
+                self._resolve_player(self._owned_players[key])
+            )
+            del self._owned_players[key]
         del self.players[key]
         del self.emitters[key]
         return emitter
 
     def stop_all(self) -> None:
         """Stop every emitter's sound and release its player."""
+        if self._released:
+            return
         for key in self.players:
             self._release(key, self._current_player(key))
+
+    def release(self) -> None:
+        """Stop all emitters and release only players created by this controller."""
+        if self._released:
+            return
+        self.stop_all()
+        for key, player in tuple(self._owned_players.items()):
+            self._release_owned_player(self._resolve_player(player))
+            del self._owned_players[key]
+        self._released = True
+
+    def _release_owned_player(self, player: Player) -> None:
+        release = getattr(self.sound_service, "release_player", None)
+        if callable(release):
+            release(player)
+        else:
+            player.delete()
 
     def _current_player(self, key: str) -> Player:
         player = self.players[key]

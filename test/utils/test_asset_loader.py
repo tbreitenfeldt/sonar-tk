@@ -80,6 +80,17 @@ def test_already_loaded_paths_are_not_reloaded(
     assert loaded == ["a"]
 
 
+def test_pinning_an_active_or_pinned_path_is_idempotent(
+    loader: AssetLoader, loaded: list[str]
+) -> None:
+    loader.set_active(["a"])
+    loader.pin(["a"])
+    loader.pin(["a"])
+
+    assert loaded == ["a"]
+    assert loader.resident == {"a"}
+
+
 def test_soon_paths_load_one_per_frame(
     loader: AssetLoader, clock: Clock, loaded: list[str]
 ) -> None:

@@ -27,6 +27,7 @@ class Map2d:
         self.character: Character = character
         self.tile_map: list[MapTile] = []
         self.tile_revision: int = 0
+        self.mutation_revision: int = 0
         self.height: int = 0
         self.width: int = 0
         self.character_collision_policy = character_collision_policy
@@ -42,6 +43,11 @@ class Map2d:
         )
         self.queries: Map2dQueries = Map2dQueries(self)
         self.register_character(character)
+
+    def _invalidate_path_cache(self) -> None:
+        queries = getattr(self, "queries", None)
+        if queries is not None:
+            queries.invalidate_path_cache()
 
     @property
     def character_index(self) -> Mapping[Coordinates, Character]:
@@ -69,6 +75,8 @@ class Map2d:
         self.height += 1
         self.tile_map[:0] = row
         self.tile_revision += 1
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
 
     def get_tile(self, coordinates: Coordinates) -> MapTile:
         """Return the tile at coordinates, raising on out-of-range access."""
@@ -98,6 +106,8 @@ class Map2d:
 
         self.tile_map[y * self.width + x] = tile
         self.tile_revision += 1
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
 
     def set_tiles(self, updates: Mapping[Coordinates, MapTile]) -> None:
         """Apply multiple tile replacements as a single convenience operation."""
@@ -107,6 +117,8 @@ class Map2d:
     def set_elevations(self, heights: Mapping[Coordinates, int]) -> None:
         """Set the height of tiles; tiles not listed are at level 0."""
         self._elevations = dict(heights)
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
 
     def elevation_at(self, coordinates: Coordinates) -> int:
         """Return the height of the tile at coordinates (0 when flat)."""
@@ -143,6 +155,8 @@ class Map2d:
             character.coordinates, character
         )
         self._character_index[character.coordinates] = character
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
         return displaced
 
     def move_character(
@@ -163,17 +177,19 @@ class Map2d:
         del self._character_index[current_coordinates]
         character.coordinates = new_coordinates
         self._character_index[new_coordinates] = character
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
         return displaced
 
     def remove_character(self, character: Character) -> None:
         """Remove a registered character from the coordinate index."""
         current_coordinates = character.coordinates
         if self._character_index.get(current_coordinates) is not character:
-            raise LookupError(
-                f"The character {character.name} is not registered at coordinates {current_coordinates}."
-            )
+            return
 
         del self._character_index[current_coordinates]
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
 
     def register_map_object(
         self, map_object: MapObject
@@ -184,6 +200,8 @@ class Map2d:
             map_object.coordinates, map_object
         )
         self._object_index[map_object.coordinates] = map_object
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
         return displaced
 
     def move_map_object(
@@ -204,17 +222,19 @@ class Map2d:
         del self._object_index[current_coordinates]
         map_object.coordinates = new_coordinates
         self._object_index[new_coordinates] = map_object
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
         return displaced
 
     def remove_map_object(self, map_object: MapObject) -> None:
         """Remove a registered map object from the coordinate index."""
         current_coordinates = map_object.coordinates
         if self._object_index.get(current_coordinates) is not map_object:
-            raise LookupError(
-                f"The map object {map_object.name} is not registered at coordinates {current_coordinates}."
-            )
+            return
 
         del self._object_index[current_coordinates]
+        self.mutation_revision += 1
+        self._invalidate_path_cache()
 
     def find_map_object_coordinates(
         self, map_object: MapObject

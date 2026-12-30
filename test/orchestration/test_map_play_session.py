@@ -34,6 +34,7 @@ def sound(mocker: MockerFixture) -> dict[str, object]:
     nav_manager = mocker.patch(
         "sonartk.orchestration.map_sound_navigation.sound_manager"
     )
+    nav_manager.resolve_recovered_player.side_effect = lambda player: player
     prox_manager = mocker.patch(
         "sonartk.orchestration.proximity_audio.sound_manager"
     )
@@ -296,6 +297,95 @@ def test_registered_players_follow_the_session_players(
 
     assert session.audio_players()[0] is session.navigation.player
     assert session.audio_players()[-1] is cue
+
+
+def test_release_cleans_owned_players_but_not_registered_players(
+    mocker: MockerFixture, sound: dict
+) -> None:
+    sound["players"].side_effect = lambda: mocker.Mock()
+    sound["manager"].resolve_recovered_player.side_effect = (
+        lambda player: player
+    )
+    emitter = ProximityAudioEmitter("hum.wav", (0, 0), 3)
+    session = _session(object_emitters={"hum": emitter})
+    borrowed = mocker.Mock()
+    session.register_players(lambda: (borrowed,))
+    window_remove = mocker.patch.object(session.window, "remove")
+    schedule = mocker.patch(
+        "sonartk.orchestration.map_play_session.pyglet.clock.schedule_interval"
+    )
+    mocker.patch(
+        "sonartk.orchestration.map_play_session.pyglet.clock.unschedule"
+    )
+    movement = session.navigation.player
+    mocker.patch.object(movement, "playing", return_value=False)
+    ambient = session.navigation.ambient_player
+    assert ambient is not None
+    extra = mocker.Mock()
+    mocker.patch(
+        "sonartk.orchestration.map_sound_navigation.Player", return_value=extra
+    )
+    session.navigation._blend_players["primary"] = ambient
+    session.navigation._blend_player("extra")
+    session.navigation.player = borrowed
+    session.navigation.ambient_player = borrowed
+
+    session.release()
+    borrowed_stops = borrowed.stop.call_count
+    session.release()
+    session.stop_audio()
+    assert borrowed.stop.call_count == borrowed_stops
+    assert session.audio_players() == ()
+    with pytest.raises(RuntimeError, match="released session"):
+        session.start_audio()
+
+    manager = sound["manager"]
+    manager.release_player.assert_any_call(ambient)
+    manager.release_player.assert_any_call(extra)
+    sound["prox"].release_player.assert_called_once_with(
+        session.objects.players["hum"]
+    )
+    assert all(
+        call.args[0] is not borrowed
+        for call in manager.release_player.call_args_list
+    )
+    assert all(
+        call.args[0] is not movement
+        for call in manager.release_player.call_args_list
+    )
+    window_remove.assert_called_once_with("map:test")
+    recovered = mocker.Mock()
+    recovered.playing.return_value = True
+    manager.resolve_recovered_player.side_effect = lambda player: (
+        recovered if player is movement else player
+    )
+    poll = schedule.call_args.args[0]
+    poll(0.01)
+    assert all(
+        call.args[0] is not movement
+        for call in manager.release_player.call_args_list
+    )
+    recovered.playing.return_value = False
+    poll(0.01)
+    manager.release_player.assert_any_call(recovered)
+
+
+def test_stopping_ambient_resolves_recovery_replacements(
+    mocker: MockerFixture, sound: dict
+) -> None:
+    sound["players"].side_effect = lambda: mocker.Mock()
+    session = _session()
+    original = session.navigation.ambient_player
+    recovered = mocker.Mock()
+    sound["nav"].resolve_recovered_player.side_effect = lambda player: (
+        recovered if player is original else player
+    )
+
+    session.navigation.stop_ambient_sound()
+
+    recovered.stop.assert_called_once_with()
+    recovered.remove.assert_called_once_with()
+    assert session.navigation.ambient_player is recovered
 
 
 @pytest.mark.parametrize("chosen_late", [False, True])

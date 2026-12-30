@@ -714,10 +714,10 @@ def test_close_removes_from_parent(mocker: MockerFixture) -> None:
     assert child_window not in parent_window.children
 
 
-def test_close_with_sound_manager(
+def test_close_does_not_cleanup_shared_sound_manager(
     mocker: MockerFixture, default_window: Window
 ) -> None:
-    """Test close calls sound_manager cleanup if module is loaded"""
+    """Test close leaves shared audio resources under application ownership."""
     default_window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
 
     mocker.patch("sonartk.util.state_machine.StateMachine.exit")
@@ -729,7 +729,7 @@ def test_close_with_sound_manager(
 
     default_window.close()
 
-    sound_manager_mock.cleanup.assert_called_once()
+    sound_manager_mock.cleanup.assert_not_called()
 
     # Clean up
     del sys.modules["sonartk.sound.sound_manager"]
@@ -1075,27 +1075,6 @@ def test_on_window_activate_element_without_name(
     assert result is True
     # Should not schedule anything since element has no name
     assert not schedule_mock.called
-
-
-def test_close_with_sound_manager_non_callable_cleanup(
-    mocker: MockerFixture, default_window: Window
-) -> None:
-    """Test close() when sound_manager module exists but cleanup is not callable."""
-    default_window.pyglet_window = MockPygletWindow()  # type: ignore[assignment]
-
-    mocker.patch("sonartk.util.state_machine.StateMachine.exit")
-    mocker.patch("sonartk.util.state_machine.StateMachine.clear")
-
-    sound_manager_mock = mocker.MagicMock()
-    sound_manager_mock.cleanup = "not_a_callable"  # Not callable
-    sys.modules["sonartk.sound.sound_manager"] = sound_manager_mock
-
-    result = default_window.close()
-    assert result is True
-    # cleanup was not called since it's not callable
-    assert sound_manager_mock.cleanup == "not_a_callable"
-
-    del sys.modules["sonartk.sound.sound_manager"]
 
 
 def test_on_window_activate_element_is_none(

@@ -47,9 +47,16 @@ class AssetLoader:
     def pin(self, paths: Iterable[str]) -> None:
         """Load paths now and never unload them."""
         for path in paths:
+            if path in self._pinned:
+                continue
+            was_resident = path in self._resident
             self._pinned.add(path)
             self._resident.discard(path)
-            self._load(path)
+            self._pending = [
+                pending for pending in self._pending if pending != path
+            ]
+            if not was_resident:
+                self._load(path)
 
     def set_active(
         self,

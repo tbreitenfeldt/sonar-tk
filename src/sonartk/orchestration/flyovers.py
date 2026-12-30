@@ -161,6 +161,7 @@ class FlyoverController:
         self._moving_player: Optional[Player] = None
         self._call_players: list[Player] = []
         self._trailing_calls: list[Player] = []
+        self._trailing_cleanup_scheduled = False
 
     def start(self) -> None:
         """Begin waiting for the first flyover."""
@@ -172,18 +173,37 @@ class FlyoverController:
     def players(self) -> tuple[Player, ...]:
         """Return the active moving and call players."""
         self._resolve_players()
-        self._prune_trailing_calls()
         moving = (
             (self._moving_player,) if self._moving_player is not None else ()
         )
         return moving + tuple(self._call_players) + tuple(self._trailing_calls)
 
     def _prune_trailing_calls(self) -> None:
-        self._trailing_calls = [
-            player
-            for player in self._trailing_calls
-            if player.playing() or player.paused() is True
-        ]
+        self._trailing_calls = self._retain_active(self._trailing_calls)
+
+    def _cleanup_trailing_calls(self, dt: float) -> None:
+        self._resolve_players()
+        self._prune_trailing_calls()
+        if not self._trailing_calls:
+            self.scheduler.unschedule(self._cleanup_trailing_calls)
+            self._trailing_cleanup_scheduled = False
+
+    def _retain_active(self, players: list[Player]) -> list[Player]:
+        active = []
+        for player in players:
+            if player.playing() or player.paused() is True:
+                active.append(player)
+            else:
+                self._release_player(player)
+        return active
+
+    def _release_player(self, player: Player) -> None:
+        release = getattr(self.sound_service, "release_player", None)
+        if callable(release):
+            release(player)
+        else:
+            player.stop()
+            player.remove()
 
     def _resolve_players(self) -> None:
         if self._moving_player is not None:
@@ -233,7 +253,6 @@ class FlyoverController:
     def _spawn(self, dt: float = 0.0) -> None:
         config = self.config
         self._resolve_players()
-        self._prune_trailing_calls()
         self._heading = self.rng.choice(config.headings)
         self._duration = self.rng.uniform(
             config.min_duration_seconds, config.max_duration_seconds
@@ -291,7 +310,6 @@ class FlyoverController:
 
     def _reposition(self, position: Position) -> None:
         self._resolve_players()
-        self._call_players = [p for p in self._call_players if p.playing()]
         for player in self._call_players:
             player.position = position
         if self._moving_player is not None:
@@ -303,6 +321,8 @@ class FlyoverController:
             self._advance(dt)
 
     def _advance(self, dt: float) -> None:
+        self._resolve_players()
+        self._call_players = self._retain_active(self._call_players)
         self._elapsed += dt
         position = self._position()
         while (
@@ -331,14 +351,21 @@ class FlyoverController:
         self.flying = False
         self._pending_calls = []
         if self._moving_player is not None:
-            self._moving_player.stop()
-            self._moving_player.remove()
+            self._release_player(self._moving_player)
             self._moving_player = None
         if stop_calls:
+            if self._trailing_cleanup_scheduled:
+                self.scheduler.unschedule(self._cleanup_trailing_calls)
+                self._trailing_cleanup_scheduled = False
             for player in self._call_players + self._trailing_calls:
-                player.stop()
+                self._release_player(player)
             self._trailing_calls = []
         else:
             self._trailing_calls.extend(self._call_players)
-            self._prune_trailing_calls()
+            if self._trailing_calls and not self._trailing_cleanup_scheduled:
+                self.scheduler.schedule_interval(
+                    self._cleanup_trailing_calls,
+                    self.config.update_interval_seconds,
+                )
+                self._trailing_cleanup_scheduled = True
         self._call_players = []

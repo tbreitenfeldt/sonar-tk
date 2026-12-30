@@ -147,3 +147,55 @@ def test_defaults_to_the_shared_sound_manager(mocker) -> None:  # type: ignore[n
     from sonartk.sound import sound_manager
 
     assert ChannelLoop("ambience").sound_service is sound_manager
+
+
+def test_default_loop_returns_recovered_player_to_pool(mocker) -> None:  # type: ignore[no-untyped-def]
+    from sonartk.sound import sound_manager
+
+    original, recovered = mocker.Mock(), mocker.Mock()
+    mocker.patch.object(sound_manager, "play_sound", return_value=original)
+    resolve = mocker.patch.object(
+        sound_manager, "resolve_recovered_player", return_value=recovered
+    )
+    release = mocker.patch.object(sound_manager, "release_player", create=True)
+    mocker.patch.object(sound_manager, "set_channel_volume", return_value=0.5)
+    apply = mocker.patch.object(sound_manager, "apply_channel_volume")
+    loop = ChannelLoop("ambience")
+    loop.play("wind.wav")
+
+    loop.set_volume(0.5)
+    loop.stop()
+    loop.stop()
+
+    assert resolve.call_count >= 1
+    apply.assert_called_once_with(recovered, "ambience", 1.0)
+    release.assert_called_once_with(recovered)
+
+
+def test_repeated_loops_reuse_pooled_players(mocker) -> None:  # type: ignore[no-untyped-def]
+    from sonartk.sound.player_pool import PlayerPool
+    from sonartk.sound.sound_manager import SoundManager
+
+    mocker.patch(
+        "sonartk.sound.player_pool.Player", side_effect=lambda: mocker.Mock()
+    )
+    pool = PlayerPool()
+    manager = SoundManager(
+        listener=mocker.Mock(),
+        sound_pool=mocker.Mock(),
+        player_pool=pool,
+        music_player=mocker.Mock(),
+    )
+    mocker.patch.object(
+        manager,
+        "play_sound",
+        side_effect=lambda *args, **kwargs: pool.get_player(),
+    )
+    loop = ChannelLoop("ambience", sound_service=manager)  # type: ignore[arg-type]
+
+    for _ in range(50):
+        loop.play("wind.wav")
+        loop.stop()
+
+    assert pool.total_allocated_players == 15
+    assert pool._active_players == []

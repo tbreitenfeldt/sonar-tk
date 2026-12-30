@@ -170,6 +170,18 @@ def test_poll_output_device_health_respects_cooldown_for_non_immediate_triggers(
     assert host._begin_recovery_calls == [(1, False)]
 
 
+def test_missing_output_device_respects_recovery_cooldown() -> None:
+    host = _HostStub()
+    host.current_name = ""
+    host._min_recovery_interval_seconds = 5.0
+    controller = OutputDeviceRecoveryController(host)
+
+    controller.poll_output_device_health(0.1)
+    controller.poll_output_device_health(0.1)
+
+    assert host._begin_recovery_calls == [(1, False)]
+
+
 def test_poll_output_device_health_uses_skip_soft_reset_on_inventory_change() -> (
     None
 ):

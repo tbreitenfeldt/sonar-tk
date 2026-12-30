@@ -7,6 +7,80 @@ from sonartk.sound import sound_manager
 from sonartk.sound.paused_audio import PausedAudio
 from sonartk.sound.sound_manager import SoundManager
 
+
+def test_release_player_returns_recovered_pooled_player(
+    mocker: MockerFixture,
+) -> None:
+    old, recovered = mocker.Mock(), mocker.Mock()
+    pool = mocker.Mock()
+    pool._active_players = [recovered]
+    manager = SoundManager(
+        listener=mocker.Mock(),
+        sound_pool=mocker.Mock(),
+        player_pool=pool,
+        music_player=mocker.Mock(),
+    )
+    manager._recovered_player_links[old] = recovered
+    manager._last_recovered_player_map[id(old)] = recovered
+    manager._player_channels_by_id[id(recovered)] = "ambience"
+
+    manager.release_player(old)
+
+    pool.unload_player.assert_called_once_with(recovered)
+    recovered.delete.assert_not_called()
+    assert old not in manager._recovered_player_links
+    assert id(old) not in manager._last_recovered_player_map
+    assert id(recovered) not in manager._player_channels_by_id
+
+
+def test_release_player_deletes_owned_nonpooled_source(
+    mocker: MockerFixture,
+) -> None:
+    player = mocker.Mock()
+    pool = mocker.Mock()
+    pool._active_players = []
+    manager = SoundManager(
+        listener=mocker.Mock(),
+        sound_pool=mocker.Mock(),
+        player_pool=pool,
+        music_player=mocker.Mock(),
+    )
+
+    manager.release_player(player)
+
+    player.delete.assert_called_once_with()
+    pool.unload_player.assert_not_called()
+
+
+def test_completion_waits_for_recovered_paused_player(
+    mocker: MockerFixture,
+) -> None:
+    old, recovered = mocker.Mock(), mocker.Mock()
+    recovered.playing.return_value = False
+    recovered.paused.return_value = True
+    manager = SoundManager(
+        listener=mocker.Mock(),
+        sound_pool=mocker.Mock(),
+        player_pool=mocker.Mock(),
+        music_player=mocker.Mock(),
+    )
+    manager._recovered_player_links[old] = recovered
+    schedule = mocker.patch(
+        "sonartk.sound.sound_manager.pyglet.clock.schedule_interval"
+    )
+    mocker.patch("sonartk.sound.sound_manager.pyglet.clock.unschedule")
+    done = mocker.Mock()
+    manager._schedule_on_complete(old, done, 0.01)
+    poll = schedule.call_args.args[0]
+
+    poll(0.01)
+    done.assert_not_called()
+    recovered.paused.return_value = False
+    poll(0.01)
+
+    done.assert_called_once_with(recovered)
+
+
 # play_music Tests
 
 
@@ -836,6 +910,7 @@ def test_cleanup_releases_all_audio_resources(mocker: MockerFixture) -> None:
     mocker.patch.object(sound_manager, "listener", listener)
     mocker.patch.object(sound_manager, "music_player", music_player)
 
+    sound_manager.cleanup()
     sound_manager.cleanup()
 
     sound_pool.destroy.assert_called_once()
@@ -2901,6 +2976,21 @@ def test_stereo_sound_without_position_does_not_warn(
     )
     with caplog.at_level("WARNING"):
         _play_positioned(mocker, mocker.MagicMock(channels=2), position=None)
+    assert not caplog.records
+
+
+def test_stereo_listener_relative_origin_does_not_warn(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    player = mocker.MagicMock()
+    player.queue = []
+    sound = mocker.MagicMock(channels=2, name="wind.wav")
+
+    with caplog.at_level("WARNING"):
+        sound_manager.play_sound(
+            sound, player=player, position=(0, 0, 0), source_relative=True
+        )
+
     assert not caplog.records
 
 

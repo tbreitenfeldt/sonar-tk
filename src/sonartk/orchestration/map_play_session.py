@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Callable, Iterable, Mapping, Optional
 
+import pyglet
+
 from sonartk.map_builder import Map2d, MapTile
 from sonartk.orchestration.map_interaction import (
     DEFAULT_INTERACT_KEYS,
@@ -129,6 +131,8 @@ class MapPlaySession:
         self._move_listeners: list[Callable[[Coordinates, MapTile], None]] = []
         self._stop_audio_listeners: list[Callable[[], None]] = []
         self._player_providers: list[Callable[[], Iterable[Player]]] = []
+        self._release_listeners: list[Callable[[], None]] = []
+        self._released = False
         self._owned_states: set[str] = set()
         self.describe_tile = describe_tile
         self.map_name = map_name
@@ -147,6 +151,8 @@ class MapPlaySession:
         )
         self.grid.current_coordinates = map2d.character.coordinates
 
+        self._movement_player = Player()
+        self._ambient_player = Player()
         self.navigation = (
             MapSoundNavigationController.from_terrain_audio_profiles(
                 map2d=map2d,
@@ -155,8 +161,8 @@ class MapPlaySession:
                 blend_ambient=blend_ambient,
                 glide_seconds=proximity_glide_seconds,
                 blocked_side_sounds=blocked_side_sounds,
-                player=Player(),
-                ambient_player=Player(),
+                player=self._movement_player,
+                ambient_player=self._ambient_player,
                 on_move_success=self._handle_move_success,
             )
         )
@@ -206,6 +212,8 @@ class MapPlaySession:
 
     def start_audio(self) -> None:
         """Place the listener at the player and start nearby sounds."""
+        if self._released:
+            raise RuntimeError("Cannot start audio on a released session")
         start = self.map2d.character.coordinates
         if self.listener_orientation is not None:
             at, up = self.listener_orientation
@@ -229,23 +237,48 @@ class MapPlaySession:
 
     def audio_players(self) -> tuple[Player, ...]:
         """Return the movement, ambient, object and registered players."""
-        ambient = self.navigation.ambient_player
+        if self._released:
+            return ()
         players = [self.navigation.player]
-        if ambient is not None:
-            players.append(ambient)
+        players.extend(self.navigation.ambient_players())
         players.extend(self.objects.players.values())
         for provider in self._player_providers:
             players.extend(provider())
         return tuple(players)
 
     def release(self) -> None:
-        """Stop sounds and remove this session's screen and states."""
+        """Release owned resources while allowing the final footstep to finish."""
+        if self._released:
+            return
         self.stop_audio()
+        for listener in tuple(self._release_listeners):
+            listener()
+        self.objects.release()
+        for player in (
+            self._ambient_player,
+            *self.navigation.created_blend_players(),
+        ):
+            sound_manager.release_player(player)
         self.interaction.release()
         for key in self._owned_states:
             self.window.remove(key)
         self._owned_states.clear()
         self.window.remove(self.screen_key)
+        movement = self._movement_player
+
+        def finish_movement(_: float) -> None:
+            current = sound_manager.resolve_recovered_player(movement)
+            if current.playing():
+                return
+            pyglet.clock.unschedule(finish_movement)
+            sound_manager.release_player(current)
+
+        pyglet.clock.schedule_interval(finish_movement, 0.01)
+        self._released = True
+
+    def add_release_listener(self, listener: Callable[[], None]) -> None:
+        """Release resources owned by a session attachment, not shared players."""
+        self._release_listeners.append(listener)
 
     def add_owned_state(self, key: str, state: State) -> None:
         """Register a state that is removed when this session is released."""
@@ -257,7 +290,9 @@ class MapPlaySession:
         self._owned_states.add(key)
 
     def stop_audio(self) -> None:
-        """Silence and release the object and ambient tile players."""
+        """Silence object and ambient tile sounds without releasing players."""
+        if self._released:
+            return
         for listener in tuple(self._stop_audio_listeners):
             listener()
         self.objects.stop_all()

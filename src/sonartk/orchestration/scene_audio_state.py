@@ -106,6 +106,7 @@ class SceneAudioState(State):
         self._change_state: Optional[Callable[..., None]] = None
         self._is_active = False
         self._has_continued = False
+        self._preserve_scene_sound_on_exit = False
 
         for continue_key in continue_keys or []:
             self.key_handler.add_key_press(
@@ -121,6 +122,7 @@ class SceneAudioState(State):
         self._change_state = change_state
         self._is_active = True
         self._has_continued = False
+        self._preserve_scene_sound_on_exit = False
         self.key_handler.activate(reset_state=True)
         self.window.push_window_handlers(self.key_handler)
         self.scene_player = self.sound_service.play_sound(
@@ -137,6 +139,10 @@ class SceneAudioState(State):
         self._is_active = False
         self.key_handler.deactivate(reset_state=True)
         self.window.pop_window_handlers()
+        if not self._preserve_scene_sound_on_exit:
+            stop = getattr(self.scene_player, "stop", None)
+            if callable(stop):
+                stop()
         return True
 
     def continue_to_next_state(self) -> bool:
@@ -146,6 +152,8 @@ class SceneAudioState(State):
         self._has_continued = True
         if self.stop_sound_on_continue:
             self.scene_player.stop()
+        else:
+            self._preserve_scene_sound_on_exit = True
 
         if self._change_state is not None:
             self._change_state(self.next_state_key, False)

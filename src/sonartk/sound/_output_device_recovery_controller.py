@@ -177,7 +177,6 @@ class OutputDeviceRecoveryController:
         immediate_recovery = False
         if not current_name:
             needs_recovery = True
-            immediate_recovery = True
         elif (
             self._host._follow_default_output
             and default_name

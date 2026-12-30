@@ -134,6 +134,11 @@ class MapSoundNavigationController:
             _SoundServiceLike,
             sound_manager,
         )
+        self._resolve_player = (
+            sound_manager.resolve_recovered_player
+            if sound_service is None
+            else lambda player: player
+        )
         self.position_resolver = position_resolver or self._default_position
         self.on_move_success = on_move_success
         self.on_move_blocked = on_move_blocked
@@ -141,6 +146,7 @@ class MapSoundNavigationController:
         self.ambient_player = ambient_player
         self.blend_ambient = blend_ambient
         self._blend_players: dict[str, Player] = {}
+        self._created_blend_players: list[Player] = []
         self.blocked_tile_sound_name = blocked_tile_sound_name
         self._ambient_emitters: Optional[
             list[tuple[Coordinates, AmbientTileSoundConfig]]
@@ -415,6 +421,7 @@ class MapSoundNavigationController:
 
         Returns True when an ambient sound is active after the update.
         """
+        self._resolve_ambient_players()
         if self.ambient_player is None or not self.ambient_sound_map:
             return False
 
@@ -453,15 +460,39 @@ class MapSoundNavigationController:
         )
         return True
 
-    def stop_ambient_sound(self) -> None:
-        """Stop and release every ambient player, including blended ones."""
-        players = [*self._blend_players.values()]
+    def _resolve_ambient_players(self) -> None:
+        if self.ambient_player is not None:
+            player = self._resolve_player(self.ambient_player)
+            if player is not self.ambient_player:
+                self.ambient_player = player
+                self._glider.replace_player(None, player)
+        for sound_file, previous in self._blend_players.items():
+            player = self._resolve_player(previous)
+            if player is not previous:
+                self._blend_players[sound_file] = player
+                self._glider.replace_player(sound_file, player)
+
+    def ambient_players(self) -> tuple[Player, ...]:
+        """Return the distinct ambient players, including blended ones."""
+        self._resolve_ambient_players()
+        players: list[Player] = []
         if self.ambient_player is not None:
             players.append(self.ambient_player)
+        for player in self._blend_players.values():
+            if not any(existing is player for existing in players):
+                players.append(player)
+        return tuple(players)
+
+    def created_blend_players(self) -> tuple[Player, ...]:
+        """Return the extra ambient players created by this controller."""
+        return tuple(self._created_blend_players)
+
+    def stop_ambient_sound(self) -> None:
+        """Stop every ambient sound, including blended ones."""
         self._glider.forget(None)
         for sound_file in self._blend_players:
             self._glider.forget(sound_file)
-        for player in players:
+        for player in self.ambient_players():
             player.stop()
             player.remove()
 
@@ -523,6 +554,8 @@ class MapSoundNavigationController:
             )
             player = self.ambient_player if adopt else Player()
             assert player is not None
+            if not adopt:
+                self._created_blend_players.append(player)
             self._blend_players[sound_file] = player
         return player
 

@@ -169,6 +169,9 @@ def trim_old_history(message_count: int) -> None:
     global _speech_history
     global _history_position
 
+    if message_count < 0:
+        raise ValueError("message_count cannot be negative")
+
     if len(_speech_history) > 0:
         if message_count > len(_speech_history):
             message_count = len(_speech_history)

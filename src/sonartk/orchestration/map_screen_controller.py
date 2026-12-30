@@ -304,5 +304,7 @@ class MapScreenController:
         if self.loaded is not None:
             map_exit = self.loaded.exits.exit_at(coordinates)
             if map_exit is not None and map_exit.sound is not None:
-                sound_manager.play_sound(map_exit.sound)
+                sound_manager.play_sound(
+                    map_exit.sound, on_complete=sound_manager.release_player
+                )
             self.switcher.try_exit(self.loaded.exits, coordinates)

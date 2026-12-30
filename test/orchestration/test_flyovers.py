@@ -82,6 +82,49 @@ def test_no_calls_need_no_call_sounds() -> None:
     assert _config(call_sounds=(), min_calls=0, max_calls=0)
 
 
+def test_flyover_releases_finished_and_stopped_players(
+    mocker: MockerFixture, clock: MagicMock
+) -> None:
+    service = FakeService()
+    service.release_player = mocker.Mock()  # type: ignore[attr-defined]
+    controller = _controller(service)
+    controller._spawn()
+    moving = service.played[0]["player"]
+    controller._tick(3.0)
+    call = service.played[1]["player"]
+    call.playing.return_value = False
+    call.paused.return_value = True
+
+    controller._tick(0.1)
+    service.release_player.assert_not_called()  # type: ignore[attr-defined]
+    call.paused.return_value = False
+    controller._tick(0.1)
+    service.release_player.assert_called_once_with(call)  # type: ignore[attr-defined]
+    controller.stop()
+    service.release_player.assert_any_call(moving)  # type: ignore[attr-defined]
+
+
+def test_trailing_call_waits_until_after_batch_to_recycle(
+    mocker: MockerFixture, clock: MagicMock
+) -> None:
+    service = FakeService()
+    service.release_player = mocker.Mock()  # type: ignore[attr-defined]
+    controller = _controller(service)
+    controller._spawn()
+    moving = service.played[0]["player"]
+    controller._tick(4.0)
+    call = service.played[1]["player"]
+    service.release_player.assert_called_once_with(moving)  # type: ignore[attr-defined]
+    call.playing.return_value = False
+    call.paused.return_value = False
+
+    controller._cleanup_trailing_calls(0.1)
+
+    service.release_player.assert_any_call(call)  # type: ignore[attr-defined]
+    assert not controller._trailing_calls
+    clock.unschedule.assert_any_call(controller._cleanup_trailing_calls)
+
+
 def test_default_intervals_are_wide() -> None:
     config = FlyoverConfig("wings.wav", ("gull.wav",))
 

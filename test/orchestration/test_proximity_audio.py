@@ -115,6 +115,33 @@ def test_add_and_remove_emitter_releases_player() -> None:
         controller.remove("item")
 
 
+def test_owned_emitters_are_released_but_borrowed_players_are_not(
+    mocker: MockerFixture,
+) -> None:
+    borrowed = mocker.Mock()
+    owned = mocker.Mock()
+    mocker.patch(
+        "sonartk.orchestration.proximity_audio.Player", return_value=owned
+    )
+    manager = mocker.patch(
+        "sonartk.orchestration.proximity_audio.sound_manager"
+    )
+    manager.resolve_recovered_player.side_effect = lambda player: player
+    emitter = ProximityAudioEmitter("hum.wav", (0, 0), 3)
+    controller = ProximityAudioController.from_emitters(
+        {"owned": emitter}, position_resolver=lambda c: (c[0], 0, c[1])
+    )
+    controller.add("borrowed", emitter, player=borrowed)
+    controller.players["owned"] = borrowed
+
+    controller.release()
+    controller.release()
+
+    manager.release_player.assert_called_once_with(owned)
+    borrowed.stop.assert_called()
+    borrowed.delete.assert_not_called()
+
+
 def test_add_does_not_register_if_player_creation_fails(
     mocker: MockerFixture,
 ) -> None:

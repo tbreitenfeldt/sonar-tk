@@ -126,6 +126,7 @@ def test_attached_cue_follows_moves_and_stops(
     sound.resolve_recovered_player.side_effect = lambda player: player
     move_listener = Mock()
     stop_listener = Mock()
+    release_listener = Mock()
     session = cast(
         MapPlaySession,
         SimpleNamespace(
@@ -136,6 +137,7 @@ def test_attached_cue_follows_moves_and_stops(
             grid=SimpleNamespace(current_coordinates=(1, 1)),
             add_move_listener=move_listener,
             add_stop_audio_listener=stop_listener,
+            add_release_listener=release_listener,
             register_players=Mock(),
         ),
     )
@@ -159,6 +161,12 @@ def test_attached_cue_follows_moves_and_stops(
     stop_listener.call_args.args[0]()
     for player in cue.players:
         cast(Mock, player.stop).assert_called_once()
+    players = cue.players
+    release_listener.call_args.args[0]()
+    release_listener.call_args.args[0]()
+    assert sound.release_player.call_count == len(players)
+    for player in players:
+        sound.release_player.assert_any_call(player)
     sound.play_sound.reset_mock()
     cue.update((1, 1))
     sound.play_sound.assert_not_called()
